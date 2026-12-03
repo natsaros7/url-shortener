@@ -16,7 +16,7 @@ jobs:
       link-service-version: ${{ steps.rp.outputs['services/link-service--version'] }}
     steps:
       - id: rp
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -30,17 +30,25 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/build-push-action@v6
+      - name: Refuse to overwrite an existing image tag
+        env:
+          IMAGE: ghcr.io/natsaros7/url-shortener-link-service
+          VERSION: ${{ needs.release.outputs.link-service-version }}
+        run: |
+          docker buildx imagetools inspect "$IMAGE:$VERSION" >/dev/null 2>&1 && { echo "::error::$IMAGE:$VERSION already exists"; exit 1; }
+          exit 0
+
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: services/link-service/Dockerfile

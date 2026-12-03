@@ -33,3 +33,13 @@ updates:
     ignore:
       - dependency-name: eclipse-temurin
         update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker-compose
+    directory: /releases
+    schedule:
+      interval: weekly
+    groups:
+      compose-minor-patch:
+        update-types:
+          - minor
+          - patch

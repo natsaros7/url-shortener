@@ -1,7 +1,7 @@
 # Copied into every train folder (set EDGE_CONF=./nginx.conf there). Project name is fixed by the scripts.
 services:
   postgres:
-    image: postgres:18
+    image: postgres:18.7
     environment:
       POSTGRES_DB: links
       POSTGRES_USER: ${PG_USER:-links}
@@ -38,7 +38,7 @@ services:
     restart: unless-stopped
 
   edge:
-    image: nginx:1.29-alpine
+    image: nginx:1.29.8-alpine
     ports:
       - "127.0.0.1:8080:80"
     volumes:
