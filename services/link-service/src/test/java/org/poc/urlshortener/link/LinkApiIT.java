@@ -1,0 +1,82 @@
+package org.poc.urlshortener.link;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpClient.Redirect;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.poc.urlshortener.link.application.LinkService;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+
+@SpringBootTest(webEnvironment = RANDOM_PORT)
+@Import(TestcontainersConfiguration.class)
+class LinkApiIT {
+
+    @LocalServerPort
+    private int port;
+    @Autowired
+    private LinkService linkService;
+
+    private RestClient client() {
+        return RestClient.create("http://localhost:" + port);
+    }
+
+    private HttpStatus post(final Map<String, String> body) {
+        return HttpStatus.valueOf(client().post().uri("/api/links").body(body).retrieve().toBodilessEntity()
+                .getStatusCode().value());
+    }
+
+    @Test
+    void should_redirectToTarget_when_linkCreatedThroughApi() throws Exception {
+        final var created = client().post().uri("/api/links").body(Map.of("url", "https://example.com/a?b=1"))
+                .retrieve().toBodilessEntity();
+        final var location = created.getHeaders().getLocation();
+
+        final var response = HttpClient.newBuilder().followRedirects(Redirect.NEVER).build().send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + location.getPath())).build(),
+                BodyHandlers.discarding());
+
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.statusCode()).isEqualTo(302);
+        assertThat(response.headers().firstValue("Location")).contains("https://example.com/a?b=1");
+    }
+
+    @Test
+    void should_return409_when_sameAliasTwice() {
+        final var body = Map.of("url", "https://example.com", "alias", "dup-alias");
+        assertThat(post(body)).isEqualTo(HttpStatus.CREATED);
+
+        assertThatThrownBy(() -> post(body)).isInstanceOfSatisfying(HttpClientErrorException.class,
+                e -> assertThat(e.getStatusCode().value()).isEqualTo(409));
+    }
+
+    @Test
+    void should_keepActuatorHealthReachable_when_redirectRouteExists() {
+        assertThat(client().get().uri("/actuator/health").retrieve().toBodilessEntity().getStatusCode().value())
+                .isEqualTo(200);
+    }
+
+    @Test
+    void should_reportReady_when_databaseIsAvailable() {
+        assertThat(client().get().uri("/actuator/health/readiness").retrieve().toBodilessEntity()
+                .getStatusCode().value()).isEqualTo(200);
+    }
+
+    @Test
+    void should_applyTransactions_when_linkServiceWired() {
+        assertThat(AopUtils.isAopProxy(linkService)).isTrue();
+    }
+}

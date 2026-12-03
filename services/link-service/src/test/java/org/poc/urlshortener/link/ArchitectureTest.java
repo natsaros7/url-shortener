@@ -9,7 +9,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption.DoNotIncludeTests;
 import com.tngtech.archunit.junit.AnalyzeClasses;
-import com.tngtech.archunit.junit.ArchIgnore;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 import org.junit.jupiter.api.Test;
@@ -29,7 +28,6 @@ class ArchitectureTest {
             .resideInAPackage("..application..").should().dependOnClassesThat()
             .resideInAPackage("..adapter..");
 
-    @ArchIgnore(reason = "nothing to check until Task 5")
     @ArchTest
     static final ArchRule adapters_shouldNotDependOnEachOther = slices()
             .matching("..adapter.(*)..").should().notDependOnEachOther();
