@@ -61,4 +61,16 @@ class TargetUrlTest {
         assertThatThrownBy(() -> TargetUrl.of("http://LOCALHOST:9999/x", OWN))
                 .isInstanceOf(InvalidLinkException.class);
     }
+
+    @Test
+    void should_reject_when_hostIsOwnHostWithTrailingDot() {
+        assertThatThrownBy(() -> TargetUrl.of("http://localhost./x", OWN))
+                .isInstanceOf(InvalidLinkException.class);
+    }
+
+    @Test
+    void should_throwNpe_when_ownHostNull() {
+        assertThatThrownBy(() -> TargetUrl.of("https://example.com", null))
+                .isInstanceOf(NullPointerException.class);
+    }
 }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class ShortCodeTest {
@@ -65,5 +66,21 @@ class ShortCodeTest {
     @Test
     void should_throw_when_generatedCodeTooShort() {
         assertThatThrownBy(() -> ShortCode.generated(1)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void should_acceptBoundaryLengths_when_aliasAndParse() {
+        final var max = "a".repeat(32);
+        assertThat(ShortCode.alias("abcd").value()).isEqualTo("abcd");
+        assertThat(ShortCode.alias(max).value()).isEqualTo(max);
+        assertThat(ShortCode.parse("abcd")).isPresent();
+        assertThat(ShortCode.parse(max)).isPresent();
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"  "})
+    void should_throw_when_constructedWithNullOrBlank(final String raw) {
+        assertThatThrownBy(() -> new ShortCode(raw)).isInstanceOf(IllegalArgumentException.class);
     }
 }

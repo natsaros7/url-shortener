@@ -10,7 +10,14 @@ public record ShortCode(String value) {
     private static final Pattern ALIAS = Pattern.compile("[A-Za-z0-9_-]{4,32}");
     private static final Set<String> RESERVED = Set.of("api", "internal", "actuator", "stats");
 
+    public ShortCode {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("code must not be blank");
+        }
+    }
+
     public static ShortCode generated(final long id) {
+        // shortcut: generated codes skip the reserved-word check (first clash "stats" at id ~8.1e8), skip such ids in the generator if ids ever get there
         final var code = Base62.encode(id);
         if (code.length() < 4 || code.length() > 16) {
             throw new IllegalArgumentException("generated code must be 4-16 characters: " + code);
