@@ -5,8 +5,7 @@
     "services/link-service": {
       "release-type": "maven",
       "component": "link-service",
-      "skip-snapshot": true,
-      "release-as": "1.0.0"
+      "skip-snapshot": true
     }
   }
 }
