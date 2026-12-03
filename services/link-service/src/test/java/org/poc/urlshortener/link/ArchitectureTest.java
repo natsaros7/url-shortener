@@ -24,7 +24,6 @@ class ArchitectureTest {
             .resideInAnyPackage("org.springframework..", "jakarta.persistence..",
                     "org.apache.kafka..", "java.sql..");
 
-    @ArchIgnore(reason = "nothing to check until Task 4")
     @ArchTest
     static final ArchRule application_shouldNotDependOnAdapters = noClasses().that()
             .resideInAPackage("..application..").should().dependOnClassesThat()
