@@ -1,5 +1,6 @@
 # Build context is the repo root (`docker build -f services/link-service/Dockerfile .`).
-FROM eclipse-temurin:25-jdk AS build
+# The jar is the same on every CPU, so the build stage runs natively and only the runtime stage is per platform.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
 WORKDIR /workspace
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
