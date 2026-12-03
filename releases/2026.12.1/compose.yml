@@ -1,0 +1,140 @@
+# Copied into every train folder (set EDGE_CONF=./nginx.conf there). Project name is fixed by the scripts.
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: links
+      POSTGRES_USER: ${PG_USER:-links}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-links}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    mem_limit: 512m
+    cpus: 1.0 # fixed CPU budget, same in every train, so load numbers compare
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d links"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  link-service:
+    image: ghcr.io/natsaros7/url-shortener-link-service:${LINK_SERVICE:?set LINK_SERVICE in train.env}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/links
+      SPRING_DATASOURCE_USERNAME: ${PG_USER:-links}
+      SPRING_DATASOURCE_PASSWORD: ${PG_PASSWORD:-links}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+    mem_limit: 512m
+    cpus: 2.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # the JRE image ships no curl/wget: plain HTTP over bash /dev/tcp
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  edge:
+    image: nginx:1.29.8-alpine
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ${EDGE_CONF:-../edge/nginx.conf}:/etc/nginx/conf.d/default.conf:ro
+    mem_limit: 64m
+    cpus: 1.0
+    depends_on:
+      link-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # --- observability profile (tooling, not pinned by trains; mounts come from OBS_DIR) ---
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    profiles: [observability]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=3d
+      - --web.enable-remote-write-receiver # k6 writes here
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ${OBS_DIR:-../observability}/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus # survives stack-down (volumes are kept) so load-test evidence is not lost
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.4.16
+    profiles: [observability]
+    environment:
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/url-shortener-overview.json
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ${OBS_DIR:-../observability}/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ${OBS_DIR:-../observability}/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    mem_limit: 256m
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    profiles: [observability]
+    environment:
+      DATA_SOURCE_URI: postgres:5432/links?sslmode=disable
+      DATA_SOURCE_USER: ${PG_USER:-links}
+      DATA_SOURCE_PASS: ${PG_PASSWORD:-links}
+    mem_limit: 64m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9187/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # shortcut: root-equivalent on the Docker host (docker.sock usable despite :ro, / mounted); local observability profile only, replace before running on a shared host
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.55.1@sha256:3de2bd5203120b866d74a9b283b2ffb8ec382fbf9dc321814700c6ea6f44ec57
+    profiles: [observability]
+    command: ["--docker_only=true", "--store_container_labels=false"]
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  promdata:
