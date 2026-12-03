@@ -25,7 +25,7 @@ alias_body="{\"url\":\"$TARGET\",\"alias\":\"$ALIAS\"}"
 [[ $(post "$alias_body") == 201 ]] || fail "first alias POST expected 201"
 [[ $(post "$alias_body") == 409 ]] || fail "duplicate alias expected 409"
 
-for path in /internal/x /actuator /actuator/health "/actuator;a=b/health"; do
+for path in /internal/x /actuator /actuator/health "/actuator;a=b/health" /actuator/prometheus; do
   [[ $(status "$BASE$path") == 404 ]] || fail "$path must not be routed (404)"
 done
 echo "smoke $STAGE OK"

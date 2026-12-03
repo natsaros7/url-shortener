@@ -7,12 +7,21 @@ app:
 
 server:
   shutdown: graceful
+  tomcat:
+    mbeanregistry:
+      enabled: true # without it Tomcat thread gauges are not exported
 
 management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+    tags:
+      application: link-service
   endpoint:
     health:
       probes:

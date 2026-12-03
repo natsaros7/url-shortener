@@ -49,5 +49,75 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # --- observability profile (tooling, not pinned by trains; mounts come from OBS_DIR) ---
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    profiles: [observability]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=3d
+      - --web.enable-remote-write-receiver # k6 writes here
+      - --enable-feature=native-histograms
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ${OBS_DIR:-../observability}/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.4.16
+    profiles: [observability]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/url-shortener-overview.json
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ${OBS_DIR:-../observability}/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ${OBS_DIR:-../observability}/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    mem_limit: 256m
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    profiles: [observability]
+    environment:
+      DATA_SOURCE_URI: postgres:5432/links?sslmode=disable
+      DATA_SOURCE_USER: ${PG_USER:-links}
+      DATA_SOURCE_PASS: ${PG_PASSWORD:-links}
+    mem_limit: 64m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
+    profiles: [observability]
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    mem_limit: 256m
+    restart: unless-stopped
+
 volumes:
   pgdata:
