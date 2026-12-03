@@ -121,7 +121,7 @@ Each stage ends with a train in `releases/` and a k6 run whose numbers go into t
 | v5 | ID ranges | link-service leases blocks of 1,000 IDs from an `id_block` table (atomic `UPDATE … RETURNING`); two link-service instances in compose | Create throughput with 1 vs 2 instances; no duplicate codes | Many writers without one central counter |
 | Paper | Beyond one machine | README section + diagram: sharding by code hash, multi-region active-active reads, CDN edge redirects, 301 for non-tracked links | n/a | The "and at 100x?" follow-up |
 
-Load profile (k6, `load/`): 100:1 redirect-to-create, a Zipf-like key popularity so the cache matters, a fixed 5-minute run per train. Results are recorded as a table: req/s, p50, p95, p99, error rate, machine note.
+Load profile (k6, `load/`, open arrival-rate model): 100:1 redirect-to-create and a Zipf-like key popularity so the cache matters. One suite per train: `load` (steady at target), `stress` (steps past it), `breakpoint` (ramp until p95 > 50 ms or errors > 1%, then abort), `spike` (10x for 30 s) and `soak` (30 min, milestones only). Fixed CPU limits per container, the same in every stage, so numbers compare. Results table: req/s, p50, p95, p99, error rate, machine note. Each stage also records **what broke first and why**, naming the saturated resource with its metric. The next stage is designed against that finding and re-runs the same suite as a before/after.
 
 ## 7. Repository layout
 
@@ -189,6 +189,7 @@ Gates (CLAUDE.md `## Gates`, added before the first code change):
 - Lifecycle: graceful shutdown. Liveness = ping. Readiness = DB, Redis, Kafka. `show-details: never`.
 - Compose: ports bound to `127.0.0.1`, healthchecks with `depends_on: service_healthy`, memory limits per container, `${VAR:-default}` credentials. One Postgres container with a database and role per service, created by an init script; Flyway in each service owns its schema.
 - Kafka in KRaft mode, single broker.
+- Observability profile (`COMPOSE_PROFILES=observability`, added 2026-12-03 at Nikos's request): Prometheus, Grafana (provisioned dashboards, anonymous viewer, `127.0.0.1:3000`), postgres-exporter and cAdvisor. Services expose Micrometer Prometheus metrics on the internal network only (the edge keeps `/actuator` closed), and k6 remote-writes its own metrics, so load, latency and the saturating resource share one timeline. Tracing backends join in v3.
 - Dockerfile: multi-stage, layered jar, JRE runtime image, non-root user.
 
 ## 11. Profile integration

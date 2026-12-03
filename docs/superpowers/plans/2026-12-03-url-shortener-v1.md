@@ -344,7 +344,74 @@
 - [ ] **Step 5: Run G1 and G3** → green.
 - [ ] **Step 6: Commit** `ci(build): add release-please, image publishing and release trains`.
 
-### Task 8: Publish: repo, first release, first train
+### Task 8: Observability profile (added 2026-12-03)
+
+Nikos asked to watch load, latency and the saturating resource live, locally, before publishing. Spec §10 (observability profile).
+
+**Files:**
+- Modify: `services/link-service/pom.xml` (`io.micrometer:micrometer-registry-prometheus`, runtime), `application.yml`
+- Create: `services/link-service/src/test/java/org/poc/urlshortener/link/MetricsIT.java`
+- Modify: `releases/compose.template.yml`, `scripts/cut-train.sh`, `scripts/smoke.sh`, `CLAUDE.md`
+- Create: `observability/prometheus.yml`, `observability/grafana/provisioning/{datasources,dashboards}/*.yml`, `observability/grafana/dashboards/*.json`, `scripts/obs-check.sh`
+
+**Interfaces:**
+- Produces: the `observability` compose profile; Prometheus at `http://prometheus:9090` on the compose network with the remote-write receiver on (Task 9's k6 writes there); Grafana on `127.0.0.1:3000`; Prometheus on `127.0.0.1:9090`. Dashboard uids: `url-shortener-overview`, `jvm`, `k6`, `postgres`. Datasource uid `prometheus`.
+
+- [ ] **Step 1: Write the failing IT.** `MetricsIT.should_exposePrometheusMetrics_when_scraped` (`RANDOM_PORT`, Testcontainers): after one `GET /actuator/health`, `GET /actuator/prometheus` → 200 and the body contains `http_server_requests_seconds_bucket` and `hikaricp_connections_pending`. Add `/actuator/prometheus` to the must-be-404 list in `smoke.sh`.
+- [ ] **Step 2: Make it pass.** Add the registry dependency. `application.yml`: expose `health,prometheus`; `management.metrics.distribution.percentiles-histogram.http.server.requests: true`; common tag `application: link-service`.
+- [ ] **Step 3: Compose services**, all with `profiles: [observability]`, pinned exact tags (verify they exist), memory limits, healthchecks where the image allows:
+  - `prometheus` (prom/prometheus v3.x): scrape every 5 s `link-service:8080/actuator/prometheus`, `postgres-exporter:9187`, `cadvisor:8080`, itself; flags `--web.enable-remote-write-receiver`, `--enable-feature=native-histograms`, retention 3d; port `127.0.0.1:9090`; 256m.
+  - `grafana` (grafana/grafana 12.x): anonymous viewer on, admin password `${GRAFANA_PASSWORD:-admin}`, provisioning mounted read-only; port `127.0.0.1:3000`; 256m.
+  - `postgres-exporter` (prometheuscommunity/postgres-exporter): DSN from the `PG_*` variables; 64m.
+  - `cadvisor` (gcr.io/cadvisor/cadvisor, an arm64-capable tag): the usual read-only mounts; 256m. If it cannot read container stats under Colima, report it and leave the CPU panels on JVM `process_cpu_usage` and the exporter's Postgres metrics instead.
+  - Mount paths use `${OBS_DIR:-../observability}`. `cut-train.sh` writes a 5th key `OBS_DIR=../../observability`: observability is tooling, not part of what a train pins.
+- [ ] **Step 4: Dashboards.** Provision the datasource (uid `prometheus`) and four dashboards from files:
+  - `url-shortener-overview` (written for this repo, one page): k6 target vs achieved rate and errors; edge→service req/s and p50/p95/p99 by status; CPU and memory per container; Hikari active/pending/timeouts; Tomcat busy threads; JVM heap and GC pauses; Postgres TPS, connections and cache hit ratio; a 50 ms threshold line on p95.
+  - `jvm`, `k6`, `postgres`: the standard community dashboards (Micrometer JVM, Grafana's k6 Prometheus, postgres-exporter), with their datasource placeholders replaced by uid `prometheus`.
+- [ ] **Step 5: `scripts/obs-check.sh`** (bash + curl + jq): every Prometheus target `up`, Grafana `/api/health` ok, and `/api/search` returns the four uids. Add gate **G4** to CLAUDE.md: `COMPOSE_PROFILES=observability scripts/stack-up.sh local && scripts/obs-check.sh; scripts/stack-down.sh`.
+- [ ] **Step 6: Run G1, G3 and G4** → green. The stack without the profile still starts only postgres, link-service and edge.
+- [ ] **Step 7: Commit** `feat(releases): add observability profile with prometheus and grafana dashboards`.
+
+### Task 9: Load and stress suite, v1 baseline (added 2026-12-03)
+
+Spec §6 (load profile, "what broke first and why").
+
+**Files:**
+- Create: `load/lib.js`, `load/redirect.js`, `scripts/load.sh`
+- Modify: `releases/compose.template.yml` (CPU limits), `edge/nginx.conf` (upstream keepalive), `.gitignore` (`load/results/`), `releases/README.md`, `CLAUDE.md`
+
+**Interfaces:**
+- Consumes: the observability profile (Task 8).
+- Produces: `scripts/load.sh <test>`, where `<test>` is `load|stress|breakpoint|spike|soak`. It runs against the stack that is already up and does not start or stop it. It runs `grafana/k6` (pinned) with `--cpus 2 --memory 256m` on the compose network, `BASE_URL=http://edge:80`, tag `testid=<test>-<UTC timestamp>`. When Prometheus is reachable it adds `-o experimental-prometheus-rw` (`K6_PROMETHEUS_RW_SERVER_URL=http://prometheus:9090/api/v1/write`, trend stats p50/p95/p99), and it exports the summary JSON to `load/results/`. It prints the Grafana overview URL for the run's time range.
+
+- [ ] **Step 1: Fix the resource budget.** CPU limits: postgres `1.0`, link-service `2.0`, edge `1.0`, plus k6's `2.0`. Edge gets an `upstream link_service { server link-service:8080; keepalive 64; }` with `proxy_http_version 1.1` and an empty `Connection` header, so the edge is not the accidental first bottleneck. Hikari (10) and Tomcat (200) stay at Boot defaults: they are the realistic v1 limits.
+- [ ] **Step 2: Write the k6 suite.**
+  - `setup()` creates 1,000 links. Key popularity is `floor(1000 * Math.random() ** 3)`. Traffic is 100:1 redirect to create. Redirects use `redirects: 0`, and a 302 counts as success.
+  - Scenarios, chosen by `TEST`, with durations multiplied by `K6_SCALE` (default 1):
+    - `load`: constant-arrival 500/s for 3 min (`TARGET_RPS` overrides it).
+    - `stress`: 200, 500, 1,000, 2,000, 4,000, 8,000/s, 60 s each, tagged `step:<rate>`.
+    - `breakpoint`: ramping-arrival 100 → 20,000/s over 10 min. Thresholds `http_req_duration p(95)<50` and `http_req_failed rate<0.01`, both `abortOnFail` with `delayAbortEval: 10s`.
+    - `spike`: 200/s for 1 min, 2,000/s for 30 s, then 200/s for 2 min.
+    - `soak`: 300/s for 30 min.
+  - `preAllocatedVUs` and `maxVUs` must be high enough that k6 never reports `dropped_iterations` below the knee.
+- [ ] **Step 3: Verify the harness quickly.** Run every test with `K6_SCALE=0.1` against `local` with the observability profile up. Each run completes, its summary JSON exists, and the k6 panels in Grafana show data (query Prometheus for `k6_http_reqs_total` with the run's `testid`).
+- [ ] **Step 4: Run the v1 baseline at full scale:** `breakpoint`, then `stress`, then `spike`. Restart the stack between runs.
+- [ ] **Step 5: Find what broke first.** At the breakpoint knee, query Prometheus for:
+  - CPU per container,
+  - `hikaricp_connections_pending`,
+  - Tomcat busy threads,
+  - Postgres CPU and TPS,
+  - k6 `dropped_iterations`.
+
+  Name the first resource to saturate, with the PromQL and values as evidence. If k6 itself saturated, say so and treat the run as invalid.
+- [ ] **Step 6: Record.** In `releases/README.md`:
+  - A table `Train | Stage | link-service | Test | Step/knee (req/s) | p50 | p95 | p99 | errors | notes`, one row per run, with Train = `local` for now.
+  - A machine note: `sysctl -n machdep.cpu.brand_string`, `colima list`, the CPU limits.
+  - A section "v1: what broke first and why", with the evidence and the claim that v2's cache targets.
+  - Add the run commands to CLAUDE.md as a non-gate "Load" row.
+- [ ] **Step 7: Run G1 and G3** → green. Commit `feat(releases): add k6 load and stress suite and record v1 baseline`.
+
+### Task 10: Publish: repo, first release, first train
 
 Operational steps. They run once, in order.
 
@@ -361,31 +428,14 @@ Operational steps. They run once, in order.
 - [ ] **Step 6: Make the image public.** `docker logout ghcr.io; docker pull ghcr.io/natsaros7/url-shortener-link-service:1.0.0` → the pull succeeds anonymously. If it fails, ask Nikos to set the package visibility to Public under github.com/users/natsaros7/packages → url-shortener-link-service → Settings (GitHub has no API for this). Then pull again.
 - [ ] **Step 7: Remove the one-off release pin.** On a branch, remove `"release-as": "1.0.0"` from `release-please-config.json`, commit `ci(build): drop one-off release-as pin`, and open a PR.
 
-### Task 9: Load baseline and milestone v1
+### Task 11: Milestone v1 on the published train
 
-**Files:**
-- Create: `load/redirect-baseline.js`, `scripts/load.sh`
-- Modify: `releases/<first train>/train.env` (`STAGE=v1`), `releases/README.md`
+**Files:** Modify `releases/<first train>/train.env` (`STAGE=v1`), `releases/README.md`.
 
-**Interfaces:**
-- Consumes: a running train stack (Task 6 scripts) and the first train folder (Task 8).
-- Produces: `scripts/load.sh <train-dir>`. It starts the stack, runs k6 in `grafana/k6` on the compose network (`BASE_URL=http://edge:80`, memory 256m), prints the summary, and stops the stack.
+- [ ] **Step 1: Re-run `breakpoint`** on the first train: `COMPOSE_PROFILES=observability scripts/stack-up.sh releases/<first train> && scripts/load.sh breakpoint`. Then stop the stack. The knee should match the Task 9 `local` run within noise.
+- [ ] **Step 2: Record** the train row in `releases/README.md`, set `STAGE=v1` in that train's `train.env`, and commit `docs(releases): record v1 baseline and mark milestone train`. Run gate-review, push, open the PR, and Nikos merges.
 
-- [ ] **Step 1: Write the k6 script.**
-  - `setup()` creates 1,000 links.
-  - Traffic is 100:1 redirect to create.
-  - Key popularity follows a power law: `index = floor(1000 * Math.pow(Math.random(), 3))`.
-  - 5 `constant-arrival-rate` scenarios of 60 s each, run one after another (via `startTime`) at 200, 500, 1,000, 2,000 and 4,000 redirects per second. Each is tagged `step:<rate>`.
-  - Per-tag thresholds `http_req_duration{step:<rate>}: ['p(95)<100000']` force a per-step p95 into the summary.
-  - Redirects are requested with `redirects: 0`; a 302 counts as success.
-- [ ] **Step 2: Run the load test.** `scripts/load.sh releases/<first train>` → a summary with p50, p95, p99, the error rate, and achieved req/s per step.
-- [ ] **Step 3: Record the results** in `releases/README.md`:
-  - The table header is `Train | Stage | link-service | Step (req/s) | p50 | p95 | p99 | errors | notes`.
-  - Under the table, note the machine (`sysctl -n machdep.cpu.brand_string`, the Colima CPU/memory from `colima list`).
-  - State the v1 answer: the highest step with p95 < 50 ms.
-- [ ] **Step 4: Mark the milestone.** Set `STAGE=v1` in that train's `train.env`. Commit `docs(releases): record v1 baseline and mark milestone train`. Open the PR via gate-review and push, then Nikos merges.
-
-### Task 10: Docs: README, ADRs, profile
+### Task 12: Docs: README, ADRs, profile
 
 **Files:**
 - Create: `README.md`, `docs/adr/0001-monorepo-with-release-trains.md`, `docs/adr/0002-302-redirect.md`, `docs/adr/0003-jdbc-insert-on-conflict.md`, `docs/adr/0004-contracts-deferred-to-v3.md`
@@ -394,7 +444,7 @@ Operational steps. They run once, in order.
 - [ ] **Step 1: Write the ADRs.**
   - Shape (`PRACTICES.md`): Status, Date, Context, Options (losing options rejected with reasons), Decision, Consequences.
   - Sources: 0001 ← spec §4 + §8; 0002 ← spec §5.3; 0003 and 0004 ← this plan's deviations 2 and 1.
-- [ ] **Step 2: Write `README.md`.** Use the PRACTICES.md README shape:
+- [ ] **Step 2: Write `README.md`.** Include how to open Grafana (`COMPOSE_PROFILES=observability`) and run the load suite, and the "what broke first" finding. Use the PRACTICES.md README shape:
   - What it demonstrates.
   - A Mermaid diagram of v1 (client → edge → link-service → Postgres).
   - The stages table from spec §6. v1 shows its measured numbers, linking to `releases/README.md`; v2–v5 are marked "planned".
