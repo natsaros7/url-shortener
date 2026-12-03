@@ -11,7 +11,7 @@ Apple M4 Pro, Colima 6 CPU / 10 GiB (aarch64, docker runtime). CPU limits: postg
 Memory limits: postgres 512 MiB, link-service 512 MiB, edge 64 MiB. Hikari pool 10 and Tomcat 200 threads are Boot defaults.
 Workload: 100:1 redirect to create, 1,000 links, key popularity `floor(1000 * r^3)` (the hottest 10% of keys take about 46% of the traffic).
 
-- **k6 is outside the 4 GB stack budget.** The stack limits above sum to 1,920 MiB (about 2.7 GiB with the observability profile). k6 gets 2 GiB and `GOMEMLIMIT=1500MiB`,
+- **k6 is outside the 4 GB stack budget.** The stack limits above sum to 1,088 MiB (2,176 MiB with the observability profile). k6 gets 2 GiB and `GOMEMLIMIT=1500MiB`,
   so the load generator plus the stack is over 4 GB, inside the 10 GiB VM. 256 MiB was OOM-killed at about 1.2k VUs, 512 MiB likewise, and 1 GiB at about 11k req/s in the first breakpoint attempt:
   k6 keeps its metric samples in memory for the whole run. k6 is the measuring instrument, not part of the system under test, so it is not counted in the stack budget.
 - **`load` is a ramp-then-hold arrival rate** (`ramping-arrival-rate`: 1 s ramp to the target, then hold), not `constant-arrival-rate`. Same load, one scenario shape for every test.

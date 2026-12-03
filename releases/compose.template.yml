@@ -1,7 +1,8 @@
 # Copied into every train folder (set EDGE_CONF=./nginx.conf there). Project name is fixed by the scripts.
 services:
   postgres:
-    # a new major cannot open the old major's data dir: `docker volume rm url-shortener_pgdata` first (local data is disposable)
+    # a new major starts an empty cluster in <major>/docker; the old data stays on the volume unused
+    # (pg_upgrade to keep it, or `docker volume rm url-shortener_pgdata`)
     image: postgres:19.0
     environment:
       POSTGRES_DB: links
