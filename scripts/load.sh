@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: [K6_SCALE=0.1] [TARGET_RPS=n] [NOTE=text] scripts/load.sh load|stress|breakpoint|spike|soak
+# macOS only (BSD date, colima). Usage: [K6_SCALE=0.1] [TARGET_RPS=n] [NOTE=text] scripts/load.sh load|stress|breakpoint|spike|soak
 # Runs k6 against the stack that is already up (does not start or stop it), takes Grafana screenshots
 # and appends one entry to docs/load/README.md. Needs COMPOSE_PROFILES=observability up for evidence.
 set -euo pipefail
@@ -35,6 +35,7 @@ if [[ $OBS == 1 ]]; then
   PROM_ENV=(-e K6_PROMETHEUS_RW_SERVER_URL=http://prometheus:9090/api/v1/write -e K6_PROMETHEUS_RW_TREND_STATS='p(50),p(95),p(99)')
 fi
 
+RC0=$(docker inspect -f '{{.RestartCount}}' url-shortener-link-service-1 2>/dev/null || echo n/a)
 START=$(date +%s)
 echo "== $TESTID (k6 $K6_IMAGE, 2 cpu, 2 GiB)"
 K6_RC=0
@@ -44,6 +45,9 @@ docker run --rm --name "k6-$TESTID" --cpus 2 --memory 2g -e GOMEMLIMIT=1500MiB -
   "${PROM_ENV[@]}" "$K6_IMAGE" run --quiet "${PROM_ARGS[@]}" --tag "testid=$TESTID" \
   --summary-export "/results/$TESTID.json" /load/redirect.js || K6_RC=$?
 END=$(date +%s)
+RC1=$(docker inspect -f '{{.RestartCount}}' url-shortener-link-service-1 2>/dev/null || echo n/a)
+OOM=$(docker inspect -f '{{.State.OOMKilled}}' url-shortener-link-service-1 2>/dev/null || echo n/a)
+RESTARTS=n/a; [[ $RC0 =~ ^[0-9]+$ && $RC1 =~ ^[0-9]+$ ]] && RESTARTS=$((RC1-RC0))
 sleep 20 # last scrapes and remote-write batch land in Prometheus
 kill $SAMPLER 2>/dev/null || true
 
@@ -59,6 +63,7 @@ qr() { # range series as "ts value" lines
     --data-urlencode "end=$((END+20))" --data-urlencode step=5 | jq -r '.data.result[0].values[]? | "\(.[0]|floor) \(.[1])"'; }
 num() { awk -v x="${1:-n/a}" 'BEGIN{ if (x ~ /^-?[0-9.eE+-]+$/) printf "%.2f", x; else print "n/a" }'; }
 
+# memory: last_over_time, not a bare selector: a container's series stays visible for 5 min after its restart or removal
 KNEE=none; T=$END; KNEE_NOTE='first time each series reaches the level, 5 s resolution'
 if [[ $OBS == 1 ]]; then
   # knee = first moment (20 s after start) where the k6 p95 passes 50 ms or 100 requests have failed (a container
@@ -67,7 +72,7 @@ if [[ $OBS == 1 ]]; then
            qr "sum(k6_http_reqs_total{testid=\"$TESTID\",expected_response=\"false\"})" | awk '$2>=100 {print $1}'
          } | awk -v s=$((START+20)) '$1>=s' | sort -n | head -1)
   KNEE=${KNEE:-none}
-  if [[ $KNEE != none ]]; then T=$KNEE
+  if [[ $KNEE != none ]]; then T=$KNEE; [[ $RESTARTS =~ ^[1-9] ]] && T=$((KNEE-10)) # after a container restart the knee instant shows the new, idle container
   else T=$(qr "sum(rate(k6_http_reqs_total{testid=\"$TESTID\"}[30s]))" | sort -k2 -g | tail -1 | cut -d' ' -f1); T=${T:-$END}; fi
 fi
 
@@ -75,19 +80,33 @@ fi
 [[ $KNEE == none ]] && VAL_END=$END || VAL_END=$((KNEE-5))
 
 # --- validity ---
-DROPPED_PRE=$([[ $OBS == 1 ]] && q "max(k6_dropped_iterations_total{testid=\"$TESTID\"})" "$VAL_END" || echo n/a)
-[[ $DROPPED_PRE == n/a ]] && DROPPED_PRE=0
+DROPPED_PRE=n/a; [[ $OBS == 1 ]] && DROPPED_PRE=$(q "max(k6_dropped_iterations_total{testid=\"$TESTID\"})" "$VAL_END")
 MIN_IDLE=$(awk -v s="$START" -v e="$VAL_END" '$1>=s && $1<=e {if (m==""||$2<m) m=$2} END{print (m==""?"n/a":m)}' "$IDLE")
-REASONS=()
+REASONS=(); UNVERIFIED=()
+[[ $OBS == 1 ]] || UNVERIFIED+=("Prometheus was not reachable")
+if [[ $DROPPED_PRE == n/a ]]; then
+  # k6 only writes the series once something was dropped: absent is 0 when the run's other k6 series are there, else remote-write failed
+  [[ $OBS == 1 && $(q "count(k6_http_reqs_total{testid=\"$TESTID\"})" "$VAL_END") == n/a ]] && UNVERIFIED+=("no k6 series for this testid in Prometheus (remote-write failed?)")
+  DROPPED_PRE=0
+fi
+[[ $MIN_IDLE == n/a ]] && UNVERIFIED+=("no Colima VM idle samples (colima ssh top failed)")
 awk -v d="$DROPPED_PRE" 'BEGIN{exit !(d>0)}' && REASONS+=("k6 dropped $(num "$DROPPED_PRE") iterations before the knee")
 [[ $MIN_IDLE != n/a ]] && awk -v i="$MIN_IDLE" 'BEGIN{exit !(i<15)}' && REASONS+=("Colima VM idle fell to ${MIN_IDLE}% (< 15%) before the knee")
+S=$RESULTS/$TESTID.json
+sj() { jq -r "$1" "$S" 2>/dev/null || echo n/a; }
+DROP=$(sj '.metrics.dropped_iterations.count // 0')
+[[ $KNEE == none && $DROP =~ ^[1-9] ]] && REASONS+=("k6 summary reports $DROP dropped iterations and no knee was found")
 [[ $K6_RC == 137 ]] && REASONS+=("k6 was OOM-killed")
 [[ $K6_RC != 0 && $K6_RC != 99 && $K6_RC != 137 ]] && REASONS+=("k6 exit code $K6_RC")
-if (( ${#REASONS[@]} )); then VERDICT="INVALID: $(IFS=';'; echo "${REASONS[*]}")"; else VERDICT="valid"; fi
+if (( ${#REASONS[@]} )); then VERDICT="INVALID: $(IFS=';'; echo "${REASONS[*]}")"
+elif (( ${#UNVERIFIED[@]} )); then VERDICT="UNVERIFIED: $(IFS=';'; echo "${UNVERIFIED[*]}")"
+else VERDICT="valid"; fi
 
-# --- screenshots ---
+# --- screenshots (a failure must not lose the journal entry) ---
+SNAP_NOTE=""
 if [[ $OBS == 1 ]]; then
-  "$ROOT/scripts/grafana-snap.sh" $(( (START-30)*1000 )) $(( (END+30)*1000 )) "$TESTID" "$ROOT/docs/load/img"
+  "$ROOT/scripts/grafana-snap.sh" $(( (START-30)*1000 )) $(( (END+30)*1000 )) "$TESTID" "$ROOT/docs/load/img" \
+    || { SNAP_NOTE="screenshots failed"; echo "WARN: $SNAP_NOTE" >&2; }
 fi
 
 # --- journal entry ---
@@ -95,15 +114,26 @@ first() { # <label> <expr> <threshold>: when the series first reaches the thresh
   local t; t=$(qr "$2" | awk -v s=$((START+20)) -v th="$3" '$1>=s && $2>=th {print $1; exit}')
   if [[ -z $t ]]; then echo "$1: not reached"; else
     echo "$1: $(date -u -r "$t" '+%H:%M:%S') UTC at about $(num "$(q "sum(rate(k6_http_reqs_total{testid=\"$TESTID\"}[30s]))" "$t")") req/s"; fi; }
+step_lines() { # stress only: redirect latency per step, max of the 5 s k6 flushes inside the step (k6_http_req_duration_*{step})
+  [[ $TEST == stress ]] || return 0
+  local st m v line
+  for st in 200 500 1000 2000 4000 8000; do
+    line="    - step $st req/s, redirect (302):"
+    for m in p50 p95 p99; do
+      v=$(q "max(max_over_time(k6_http_req_duration_$m{testid=\"$TESTID\",step=\"$st\",name=\"redirect\",expected_response=\"true\"}[$((END-START+30))s]))" "$((END+20))")
+      line+=" $m $(awk -v x="$v" 'BEGIN{ if (x ~ /^[0-9.eE+-]+$/) printf "%.2f ms", x*1000; else print "n/a" }'),"
+    done
+    v=$(q "sum(max_over_time(k6_http_reqs_total{testid=\"$TESTID\",step=\"$st\",expected_response=\"false\"}[$((END-START+30))s]))" "$((END+20))")
+    [[ $v == n/a ]] && v=0 # the failed series only exists once a request failed
+    echo "$line failed requests $(num "$v")"
+  done; }
 peak() { q "max_over_time(($1)[$((T-START))s:5s])" "$T"; }
 peaks() {
   local c; c=$(for n in link-service postgres edge; do printf '%s CPU %s, ' "$n" "$(num "$(peak "sum(rate(container_cpu_usage_seconds_total{name=\"url-shortener-$n-1\"}[30s]))")")"; done)
-  printf '%s' "${c}link-service memory $(awk -v x="$(peak 'container_memory_working_set_bytes{name="url-shortener-link-service-1"}')" 'BEGIN{ if (x ~ /^[0-9.eE+-]+$/) printf "%.0f MiB", x/1048576; else print "n/a" }'), Hikari pending $(num "$(peak 'hikaricp_connections_pending{application="link-service"}')"), Hikari active $(num "$(peak 'hikaricp_connections_active{application="link-service"}')") / 10, Tomcat busy $(num "$(peak 'tomcat_threads_busy_threads{application="link-service"}')") / 200"
+  printf '%s' "${c}link-service memory $(awk -v x="$(peak 'max(last_over_time(container_memory_working_set_bytes{name="url-shortener-link-service-1"}[15s]))')" 'BEGIN{ if (x ~ /^[0-9.eE+-]+$/) printf "%.0f MiB", x/1048576; else print "n/a" }'), Hikari pending $(num "$(peak 'hikaricp_connections_pending{application="link-service"}')"), Hikari active $(num "$(peak 'hikaricp_connections_active{application="link-service"}')") / 10, Tomcat busy $(num "$(peak 'tomcat_threads_busy_threads{application="link-service"}')") / 200"
 }
-S=$RESULTS/$TESTID.json
-sj() { jq -r "$1" "$S" 2>/dev/null || echo n/a; }
 ACH=$(sj '.metrics.http_reqs.rate'); P50=$(sj '.metrics.http_req_duration.med'); P95=$(sj '.metrics.http_req_duration["p(95)"]')
-P99=$(sj '.metrics.http_req_duration["p(99)"]'); ERR=$(sj '.metrics.http_req_failed.value // .metrics.http_req_failed.rate'); DROP=$(sj '.metrics.dropped_iterations.count // 0')
+P99=$(sj '.metrics.http_req_duration["p(99)"]'); ERR=$(sj '.metrics.http_req_failed.value // .metrics.http_req_failed.rate')
 LIMITS=$(for c in postgres link-service edge; do
   docker inspect "url-shortener-$c-1" --format '{{.Name}} cpus={{.HostConfig.NanoCpus}} mem={{.HostConfig.Memory}}' 2>/dev/null \
     | awk '{split($2,a,"=");split($3,b,"="); printf "%s %s cpu / %d MiB; ", substr($1,2), a[2]/1e9, b[2]/1048576}'; done)
@@ -114,26 +144,29 @@ cat <<EOF
 
 ## $TESTID
 
-- **Date (UTC):** $(date -u -r "$START" '+%Y-%m-%d %H:%M:%S') to $(date -u -r "$END" '+%H:%M:%S'); train: local @ $(git -C "$ROOT" rev-parse --short HEAD); test: \`$TEST\`${K6_SCALE:+ (K6_SCALE=$K6_SCALE)}
+- **Date (UTC):** $(date -u -r "$START" '+%Y-%m-%d %H:%M:%S') to $(date -u -r "$END" '+%H:%M:%S'); train: local @ $(git -C "$ROOT" rev-parse --short HEAD)$([[ -n $(git -C "$ROOT" status --porcelain -- . ':!docs/load') ]] && echo -dirty)${EDGE_CONF:+ (EDGE_CONF=${EDGE_CONF#"$ROOT"/})}; test: \`$TEST\`${K6_SCALE:+ (K6_SCALE=$K6_SCALE)}
 - **Verdict:** $VERDICT
 - **Limits:** ${LIMITS}k6 2 cpu / 2 GiB; Colima $COLIMA; images: $IMAGES
 - **k6 summary:** achieved $(num "$ACH") req/s (whole run), p50 $(num "$P50") ms, p95 $(num "$P95") ms, p99 $(num "$P99") ms, errors $(awk -v e="$ERR" 'BEGIN{printf "%.2f", e*100}')%, dropped iterations $DROP, k6 exit code $K6_RC
 - **Min Colima VM idle before the knee:** ${MIN_IDLE}%; **dropped before the knee:** $(num "$DROPPED_PRE")
 EOF
 [[ -n $NOTE ]] && echo "- **Note:** $NOTE"
+[[ -n $SNAP_NOTE ]] && echo "- **Note:** $SNAP_NOTE (check the Grafana link, the run data is in Prometheus)"
 if [[ $OBS == 1 ]]; then
 cat <<EOF
-- **Evidence at $([[ $KNEE == none ]] && echo "peak rate (no knee: p95 stayed under 50 ms)" || echo "the knee (first k6 p95 > 50 ms or 100 failed requests)") (t = $(date -u -r "$T" '+%H:%M:%S') UTC, 30 s rates):**
+- **Evidence at $([[ $KNEE == none ]] && echo "peak rate (no knee: p95 stayed under 50 ms)" || echo "the knee (first k6 p95 > 50 ms or 100 failed requests; evaluated 10 s earlier if the container restarted)") (t = $(date -u -r "$T" '+%H:%M:%S') UTC, 30 s rates):**
   - achieved \`sum(rate(k6_http_reqs_total{testid=...}[30s]))\`: $(num "$(q "sum(rate(k6_http_reqs_total{testid=\"$TESTID\"}[30s]))" "$T")") req/s; target \`max(k6_target_rps)\`: $(num "$(q "max(k6_target_rps{testid=\"$TESTID\"})" "$T")")
   - k6 p95 \`max(k6_http_req_duration_p95)\`: $(awk -v x="$(q "max(k6_http_req_duration_p95{testid=\"$TESTID\"})" "$T")" 'BEGIN{ if (x ~ /^[0-9.eE+-]+$/) printf "%.1f", x*1000; else print "n/a" }') ms; link-service p95 \`histogram_quantile(0.95, ... http_server_requests_seconds_bucket)\`: $(awk -v x="$(q 'histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{application="link-service",uri!~"/actuator.*"}[30s])))' "$T")" 'BEGIN{ if (x ~ /^[0-9.eE+-]+$/) printf "%.1f", x*1000; else print "n/a" }') ms
   - CPU cores \`rate(container_cpu_usage_seconds_total[30s])\`: $(qs 'sum by (name) (rate(container_cpu_usage_seconds_total{name=~"url-shortener-(postgres|link-service|edge)-1"}[30s]))' name)
   - \`hikaricp_connections_pending\`: $(num "$(q 'hikaricp_connections_pending{application="link-service"}' "$T")") (active $(num "$(q 'hikaricp_connections_active{application="link-service"}' "$T")") / 10); \`tomcat_threads_busy_threads\`: $(num "$(q 'tomcat_threads_busy_threads{application="link-service"}' "$T")") / 200
   - **peaks from start to $([[ $KNEE == none ]] && echo peak-rate moment || echo knee)** (\`max_over_time(...[$((T-START))s:5s])\`): $(peaks)
   - **first reached** (\`$KNEE_NOTE\`):
-$(for spec in 'link-service CPU >= 1.8 of 2 cores|sum(rate(container_cpu_usage_seconds_total{name="url-shortener-link-service-1"}[30s]))|1.8' 'postgres CPU >= 0.9 of 1 core|sum(rate(container_cpu_usage_seconds_total{name="url-shortener-postgres-1"}[30s]))|0.9' 'edge CPU >= 0.9 of 1 core|sum(rate(container_cpu_usage_seconds_total{name="url-shortener-edge-1"}[30s]))|0.9' 'Hikari pending >= 5|hikaricp_connections_pending{application="link-service"}|5' 'Tomcat busy threads >= 180 of 200|tomcat_threads_busy_threads{application="link-service"}|180' 'link-service memory >= 480 MiB of 512|container_memory_working_set_bytes{name="url-shortener-link-service-1"}|503316480' 'k6 dropped iterations > 0|max(k6_dropped_iterations_total{testid="'"$TESTID"'"})|1'; do IFS='|' read -r l e th <<<"$spec"; echo "    - $(first "$l" "$e" "$th")"; done)
-  - Postgres TPS \`rate(pg_stat_database_xact_commit{datname="links"}[30s])\`: $(num "$(q 'sum(rate(pg_stat_database_xact_commit{datname="links"}[30s]))' "$T")"); link-service memory \`container_memory_working_set_bytes\`: $(awk -v x="$(q 'container_memory_working_set_bytes{name="url-shortener-link-service-1"}' "$T")" 'BEGIN{ if (x ~ /^[0-9.eE+-]+$/) printf "%.0f MiB", x/1048576; else print "n/a" }')
-  - k6 \`dropped_iterations\` total at the knee/end: $(num "$DROPPED_PRE") / $(num "$(q "max(k6_dropped_iterations_total{testid=\"$TESTID\"})" "$END")"); link-service container restarts during the run (distinct memory series of the container in the run, minus 1): $(( $(q "count(count_over_time(container_memory_working_set_bytes{name=\"url-shortener-link-service-1\"}[$((END-START+30))s]))" "$END" | sed 's/n\/a/1/; s/\..*//') - 1 ))
-- **Screenshots:** [overview](img/$TESTID-url-shortener-overview.png), [k6](img/$TESTID-k6.png)
+$(for spec in 'link-service CPU >= 1.8 of 2 cores|sum(rate(container_cpu_usage_seconds_total{name="url-shortener-link-service-1"}[30s]))|1.8' 'postgres CPU >= 0.9 of 1 core|sum(rate(container_cpu_usage_seconds_total{name="url-shortener-postgres-1"}[30s]))|0.9' 'edge CPU >= 0.9 of 1 core|sum(rate(container_cpu_usage_seconds_total{name="url-shortener-edge-1"}[30s]))|0.9' 'Hikari pending >= 5|hikaricp_connections_pending{application="link-service"}|5' 'Tomcat busy threads >= 180 of 200|tomcat_threads_busy_threads{application="link-service"}|180' 'link-service memory >= 480 MiB of 512|max(last_over_time(container_memory_working_set_bytes{name="url-shortener-link-service-1"}[15s]))|503316480' 'k6 dropped iterations > 0|max(k6_dropped_iterations_total{testid="'"$TESTID"'"})|1'; do IFS='|' read -r l e th <<<"$spec"; echo "    - $(first "$l" "$e" "$th")"; done)
+  - Postgres TPS \`rate(pg_stat_database_xact_commit{datname="links"}[30s])\`: $(num "$(q 'sum(rate(pg_stat_database_xact_commit{datname="links"}[30s]))' "$T")"); link-service memory \`container_memory_working_set_bytes\`: $(awk -v x="$(q 'max(last_over_time(container_memory_working_set_bytes{name="url-shortener-link-service-1"}[15s]))' "$T")" 'BEGIN{ if (x ~ /^[0-9.eE+-]+$/) printf "%.0f MiB", x/1048576; else print "n/a" }')
+  - k6 \`dropped_iterations\` total at the knee/end: $(num "$DROPPED_PRE") / $(num "$(q "max(k6_dropped_iterations_total{testid=\"$TESTID\"})" "$END")"); link-service container (\`docker inspect\`): RestartCount +$RESTARTS during the run, OOMKilled=$OOM (state of the last start)
+$([[ $TEST == stress ]] && echo "  - **per step** (max of the 5 s k6 flushes in the step; p95/p99 trend gauges):" && step_lines)
+  - edge log lines \`Address not available\` (source-port exhaustion): $(docker logs url-shortener-edge-1 --since "$START" 2>&1 | grep -c 'Address not available' || true)
+$([[ -z $SNAP_NOTE ]] && echo "- **Screenshots:** [overview](img/$TESTID-url-shortener-overview.png), [k6](img/$TESTID-k6.png)")
 - **Grafana:** \`$GRAFANA/d/url-shortener-overview?orgId=1&from=$(( (START-30)*1000 ))&to=$(( (END+30)*1000 ))\` (k6 dashboard: \`/d/k6\` with \`var-testid=$TESTID\`)
 EOF
 fi
