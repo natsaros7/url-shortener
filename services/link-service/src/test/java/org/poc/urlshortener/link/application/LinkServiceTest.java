@@ -110,6 +110,14 @@ class LinkServiceTest {
     }
 
     @Test
+    void should_throwInvalid_when_expiryBeyondYear9999() {
+        final var tooFar = Instant.parse("+300000-01-01T00:00:00Z");
+        assertThatThrownBy(() -> service().create(new CreateLinkCommand(URL, null, tooFar)))
+                .isInstanceOf(InvalidLinkException.class);
+        verify(repository, never()).insert(any());
+    }
+
+    @Test
     void should_throwInvalid_when_urlPointsToOwnHost() {
         assertThatThrownBy(() -> service().create(new CreateLinkCommand("https://SHORT.test/x", null, null)))
                 .isInstanceOf(InvalidLinkException.class);

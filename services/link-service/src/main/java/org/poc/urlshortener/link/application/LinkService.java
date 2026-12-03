@@ -10,11 +10,14 @@ import org.poc.urlshortener.link.domain.Link;
 import org.poc.urlshortener.link.domain.ShortCode;
 import org.poc.urlshortener.link.domain.TargetUrl;
 import java.time.Clock;
+import java.time.Instant;
 import org.springframework.transaction.annotation.Transactional;
 
 public class LinkService implements CreateLinkUseCase, ResolveLinkUseCase {
 
     static final int MAX_CODE_ATTEMPTS = 5;
+    // Postgres timestamptz overflows past year 294276; cap at the last instant of 9999
+    private static final Instant MAX_EXPIRY = Instant.parse("9999-12-31T23:59:59Z");
 
     private final LinkRepository repository;
     private final IdGenerator ids;
@@ -36,6 +39,9 @@ public class LinkService implements CreateLinkUseCase, ResolveLinkUseCase {
         final var expiresAt = command.expiresAt();
         if (expiresAt != null && !expiresAt.isAfter(now)) {
             throw new InvalidLinkException("expiresAt must be in the future");
+        }
+        if (expiresAt != null && expiresAt.isAfter(MAX_EXPIRY)) {
+            throw new InvalidLinkException("expiresAt must not be after 9999-12-31T23:59:59Z");
         }
         final var target = TargetUrl.of(command.url(), ownHost);
         if (command.alias() != null) {

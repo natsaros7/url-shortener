@@ -38,7 +38,8 @@ class TargetUrlTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"ftp://example.com/x", "https:///x", "ht tp://x", "example.com/x", "javascript:alert(1)"})
+    @ValueSource(strings = {"ftp://example.com/x", "https:///x", "ht tp://x", "example.com/x", "javascript:alert(1)",
+            "https://a.example/x\r\nSet-Cookie: a=b"})
     void should_reject_when_notHttpWithHost(final String raw) {
         assertThatThrownBy(() -> TargetUrl.of(raw, OWN)).isInstanceOf(InvalidLinkException.class);
     }
@@ -47,6 +48,12 @@ class TargetUrlTest {
     void should_reject_when_longerThan2048() {
         final var raw = "https://example.com/" + "a".repeat(2049 - 20);
         assertThat(raw).hasSize(2049);
+        assertThatThrownBy(() -> TargetUrl.of(raw, OWN)).isInstanceOf(InvalidLinkException.class);
+    }
+
+    @Test
+    void should_reject_when_asciiFormLongerThan2048() {
+        final var raw = "https://example.com/" + "\u20ac".repeat(2000);
         assertThatThrownBy(() -> TargetUrl.of(raw, OWN)).isInstanceOf(InvalidLinkException.class);
     }
 

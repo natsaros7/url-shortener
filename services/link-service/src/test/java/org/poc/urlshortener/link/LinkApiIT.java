@@ -64,6 +64,13 @@ class LinkApiIT {
     }
 
     @Test
+    void should_return400_when_expiryOutOfRange() {
+        final var body = Map.of("url", "https://example.com", "expiresAt", "+300000-01-01T00:00:00Z");
+        assertThatThrownBy(() -> post(body)).isInstanceOfSatisfying(HttpClientErrorException.class,
+                e -> assertThat(e.getStatusCode().value()).isEqualTo(400));
+    }
+
+    @Test
     void should_keepActuatorHealthReachable_when_redirectRouteExists() {
         assertThat(client().get().uri("/actuator/health").retrieve().toBodilessEntity().getStatusCode().value())
                 .isEqualTo(200);
