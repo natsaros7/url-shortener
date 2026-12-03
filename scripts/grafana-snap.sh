@@ -5,7 +5,7 @@ set -euo pipefail
 FROM=${1:?from-ms} TO=${2:?to-ms} TESTID=${3:?testid} OUT=${4:?out-dir}
 GRAFANA=${GRAFANA:-http://localhost:3000}
 MIN_BYTES=${MIN_BYTES:-100000}
-PLAYWRIGHT=playwright@1.65.0 # Chromium build 1254 is in the local cache
+PLAYWRIGHT=playwright@1.65.2
 mkdir -p "$OUT"
 snap() { # <uid> <height>
   npx -y "$PLAYWRIGHT" screenshot --viewport-size="1920,$2" --wait-for-timeout=12000 \

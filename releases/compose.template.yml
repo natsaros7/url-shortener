@@ -1,6 +1,7 @@
 # Copied into every train folder (set EDGE_CONF=./nginx.conf there). Project name is fixed by the scripts.
 services:
   postgres:
+    # a new major cannot open the old major's data dir: `docker volume rm url-shortener_pgdata` first (local data is disposable)
     image: postgres:19.0
     environment:
       POSTGRES_DB: links
@@ -40,7 +41,7 @@ services:
     restart: unless-stopped
 
   edge:
-    image: nginx:1.31.0-alpine
+    image: nginx:1.31.10-alpine-slim
     ports:
       - "127.0.0.1:8080:80"
     volumes:
@@ -119,7 +120,7 @@ services:
 
   # shortcut: root-equivalent on the Docker host (docker.sock usable despite :ro, / mounted); local observability profile only, replace before running on a shared host
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.55.1@sha256:3de2bd5203120b866d74a9b283b2ffb8ec382fbf9dc321814700c6ea6f44ec57
+    image: ghcr.io/google/cadvisor:v0.61.1@sha256:4929b70e82079d001d0028b85d6a4dd25ad4666b719455c9542b983489963916
     profiles: [observability]
     command: ["--docker_only=true", "--store_container_labels=false"]
     volumes:
