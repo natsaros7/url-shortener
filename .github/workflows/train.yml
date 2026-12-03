@@ -24,7 +24,9 @@ jobs:
 
       - name: Cut train
         id: cut
-        run: echo "dir=$(scripts/cut-train.sh)" >> "$GITHUB_OUTPUT"
+        run: |
+          dir=$(scripts/cut-train.sh)
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
       - name: Smoke test the train
         env:
