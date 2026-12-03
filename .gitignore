@@ -41,3 +41,6 @@ build/
 
 ### local scratch (sdd ledger, demo notes) ###
 .superpowers/
+
+### load results (k6 summaries) ###
+load/results/

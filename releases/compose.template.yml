@@ -9,6 +9,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql
     mem_limit: 512m
+    cpus: 1.0 # fixed CPU budget, same in every train, so load numbers compare
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d links"]
       interval: 5s
@@ -25,6 +26,7 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
     mem_limit: 512m
+    cpus: 2.0
     depends_on:
       postgres:
         condition: service_healthy
@@ -44,6 +46,7 @@ services:
     volumes:
       - ${EDGE_CONF:-../edge/nginx.conf}:/etc/nginx/conf.d/default.conf:ro
     mem_limit: 64m
+    cpus: 1.0
     depends_on:
       link-service:
         condition: service_healthy
