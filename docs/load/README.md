@@ -298,3 +298,33 @@ Entries from earlier iterations of the tooling (k6 memory and VU settings, knee 
 - **Screenshots:** [overview](img/breakpoint-20261203-143417-url-shortener-overview.png), [k6](img/breakpoint-20261203-143417-k6.png)
 - **Grafana:** `http://localhost:3000/d/url-shortener-overview?orgId=1&from=1796308427000&to=1796308896000` (k6 dashboard: `/d/k6` with `var-testid=breakpoint-20261203-143417`)
 - **Correction (2026-12-03, kernel evidence):** `OOMKilled=false` above is the state of the restarted container. The Colima VM kernel log shows the kill: `Memory cgroup out of memory: Killed process 2364 (java) total-vm:7530040kB, anon-rss:512660kB` (constraint CONSTRAINT_MEMCG). The knee is the link-service container hitting its 512 MiB limit; CPU, pool and Tomcat were below their limits.
+
+## breakpoint-20261203-152037
+
+- **Date (UTC):** 2026-12-03 15:20:38 to 15:26:46; train: local @ 8ac0aec; test: `breakpoint`
+- **Verdict:** INVALID: k6 dropped 449.00 iterations before the knee
+- **Limits:** url-shortener-postgres-1 1 cpu / 512 MiB; url-shortener-link-service-1 2 cpu / 512 MiB; url-shortener-edge-1 1 cpu / 64 MiB; k6 4 cpu / 2 GiB; Colima 10 CPU, 14GiB RAM, aarch64; images: edge=nginx:1.31.10-alpine-slim link-service=ghcr.io/natsaros7/url-shortener-link-service:1.0.1 postgres=postgres:19.0 
+- **k6 summary:** achieved 6121.13 req/s (whole run), p50 0.32 ms, p95 0.65 ms, p99 2.36 ms, errors 1.22%, dropped iterations 8762, k6 exit code 99
+- **Min Colima VM idle before the knee:** 48.4%; **dropped before the knee:** 449.00
+- **Note:** Task 11 repeat: same setup as breakpoint-20261203-143417 (stack restarted before the run)
+- **Evidence at the knee (first k6 p95 > 50 ms or 100 failed requests; evaluated 10 s earlier if the container restarted) (t = 15:26:38 UTC, 30 s rates):**
+  - achieved `sum(rate(k6_http_reqs_total{testid=...}[30s]))`: 11616.82 req/s; target `max(k6_target_rps)`: 11943.02
+  - k6 p95 `max(k6_http_req_duration_p95)`: 1.4 ms; link-service p95 `histogram_quantile(0.95, ... http_server_requests_seconds_bucket)`: 1.0 ms
+  - CPU cores `rate(container_cpu_usage_seconds_total[30s])`: url-shortener-link-service-1=1.6, url-shortener-postgres-1=0.79, url-shortener-edge-1=0.65
+  - `hikaricp_connections_pending`: 0.00 (active 1.00 / 10); `tomcat_threads_busy_threads`: 3.00 / 200
+  - **peaks from start to knee** (`max_over_time(...[360s:5s])`): link-service CPU 1.60, postgres CPU 0.79, edge CPU 0.65, link-service memory 504 MiB, Hikari pending 0.00, Hikari active 6.00 / 10, Tomcat busy 10.00 / 200
+  - **first reached** (`first time each series reaches the level, 5 s resolution`):
+    - link-service CPU >= 1.8 of 2 cores: not reached
+    - postgres CPU >= 0.9 of 1 core: not reached
+    - edge CPU >= 0.9 of 1 core: not reached
+    - Hikari pending >= 5: not reached
+    - Tomcat busy threads >= 180 of 200: not reached
+    - link-service memory >= 480 MiB of 512: 15:26:08 UTC at about 10616.94 req/s
+    - k6 dropped iterations > 0: 15:23:58 UTC at about 6269.55 req/s
+  - Postgres TPS `rate(pg_stat_database_xact_commit{datname="links"}[30s])`: 11554.13; link-service memory `container_memory_working_set_bytes`: 504 MiB
+  - k6 `dropped_iterations` total at the knee/end: 449.00 / 8762.00; link-service container (`docker inspect`): RestartCount +1 during the run, OOMKilled=false (state of the last start)
+
+  - edge log lines `Address not available` (source-port exhaustion): 0
+- **Screenshots:** [overview](img/breakpoint-20261203-152037-url-shortener-overview.png), [k6](img/breakpoint-20261203-152037-k6.png)
+- **Grafana:** `http://localhost:3000/d/url-shortener-overview?orgId=1&from=1796311208000&to=1796311636000` (k6 dashboard: `/d/k6` with `var-testid=breakpoint-20261203-152037`)
+- **Correction (2026-12-03, kernel evidence):** the Colima VM kernel log shows the same kill as breakpoint-20261203-143417: `Memory cgroup out of memory: Killed process 41361 (java) total-vm:7530768kB, anon-rss:513244kB`. The 449 drops before the knee (first at about 6.3k req/s) make this run INVALID by the rules; the failure mechanism repeats.
