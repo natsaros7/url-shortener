@@ -377,7 +377,7 @@ Nikos asked to watch load, latency and the saturating resource live, locally, be
 Spec §6 (load profile, "what broke first and why").
 
 **Files:**
-- Create: `load/lib.js`, `load/redirect.js`, `scripts/load.sh`
+- Create: `load/lib.js`, `load/redirect.js`, `scripts/load.sh`, `scripts/grafana-snap.sh`, `docs/load/README.md` (the journal), `docs/load/img/`
 - Modify: `releases/compose.template.yml` (CPU limits), `edge/nginx.conf` (upstream keepalive), `.gitignore` (`load/results/`), `releases/README.md`, `CLAUDE.md`
 
 **Interfaces:**
@@ -385,6 +385,15 @@ Spec §6 (load profile, "what broke first and why").
 - Produces: `scripts/load.sh <test>`, where `<test>` is `load|stress|breakpoint|spike|soak`. It runs against the stack that is already up and does not start or stop it. It runs `grafana/k6` (pinned) with `--cpus 2 --memory 256m` on the compose network, `BASE_URL=http://edge:80`, tag `testid=<test>-<UTC timestamp>`. When Prometheus is reachable it adds `-o experimental-prometheus-rw` (`K6_PROMETHEUS_RW_SERVER_URL=http://prometheus:9090/api/v1/write`, trend stats p50/p95/p99), and it exports the summary JSON to `load/results/`. It prints the Grafana overview URL for the run's time range.
 
 - [ ] **Step 1: Fix the resource budget.** CPU limits: postgres `1.0`, link-service `2.0`, edge `1.0`, plus k6's `2.0`. Edge gets an `upstream link_service { server link-service:8080; keepalive 64; }` with `proxy_http_version 1.1` and an empty `Connection` header, so the edge is not the accidental first bottleneck. Hikari (10) and Tomcat (200) stay at Boot defaults: they are the realistic v1 limits.
+- [ ] **Step 1b: Evidence tooling.**
+  - `scripts/grafana-snap.sh <from-ms> <to-ms> <testid> <out-dir>` uses Playwright (Node, headless Chromium, a pinned version run via `npx`). It screenshots the overview and the k6 dashboard in kiosk mode for that time range and testid, at 1920 px wide, into `docs/load/img/`.
+  - `scripts/load.sh` calls it after every run, then appends one journal entry to `docs/load/README.md`. Each entry holds:
+    - date, train/image and test;
+    - CPU/memory limits, Colima size and image versions;
+    - k6 summary: rate achieved, p50/p95/p99, error %, dropped iterations;
+    - the PromQL evidence values at the knee;
+    - links to the screenshots.
+  - The journal is append-only. A run is marked **invalid** when k6 dropped iterations below the knee, or when Colima VM idle CPU (`colima ssh -- top -bn1`) fell under 15%.
 - [ ] **Step 2: Write the k6 suite.**
   - `setup()` creates 1,000 links. Key popularity is `floor(1000 * Math.random() ** 3)`. Traffic is 100:1 redirect to create. Redirects use `redirects: 0`, and a 302 counts as success.
   - Scenarios, chosen by `TEST`, with durations multiplied by `K6_SCALE` (default 1):
@@ -395,7 +404,8 @@ Spec §6 (load profile, "what broke first and why").
     - `soak`: 300/s for 30 min.
   - `preAllocatedVUs` and `maxVUs` must be high enough that k6 never reports `dropped_iterations` below the knee.
 - [ ] **Step 3: Verify the harness quickly.** Run every test with `K6_SCALE=0.1` against `local` with the observability profile up. Each run completes, its summary JSON exists, and the k6 panels in Grafana show data (query Prometheus for `k6_http_reqs_total` with the run's `testid`).
-- [ ] **Step 4: Run the v1 baseline at full scale:** `breakpoint`, then `stress`, then `spike`. Restart the stack between runs.
+- [ ] **Step 4: Run the v1 baseline at full scale:** `breakpoint`, then `stress`, then `spike`. Restart the stack between runs. Also run a 2-minute `load` at 1,000/s with the pre-keepalive edge config (from git history, mounted with `EDGE_CONF`). That records finding 0 (edge source-port exhaustion) as a before/after pair with screenshots.
+- [ ] **Step 4b: Journal the exploratory runs of 2026-12-03** (no CPU limits, metrics since lost) as text-only entries from `.superpowers/demo/adhoc-findings-2026-12-03.md`, marked exploratory.
 - [ ] **Step 5: Find what broke first.** At the breakpoint knee, query Prometheus for:
   - CPU per container,
   - `hikaricp_connections_pending`,

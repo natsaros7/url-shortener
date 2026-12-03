@@ -38,3 +38,6 @@ build/
 
 ### jqwik ###
 .jqwik-database
+
+### local scratch (sdd ledger, demo notes) ###
+.superpowers/
