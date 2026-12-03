@@ -36,3 +36,6 @@ build/
 .DS_Store
 *.log
 
+
+### jqwik ###
+.jqwik-database

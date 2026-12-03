@@ -18,7 +18,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 @AnalyzeClasses(packages = "org.poc.urlshortener.link", importOptions = DoNotIncludeTests.class)
 class ArchitectureTest {
 
-    @ArchIgnore(reason = "nothing to check until Task 2")
     @ArchTest
     static final ArchRule domain_shouldNotDependOnFrameworks = noClasses().that()
             .resideInAPackage("..domain..").should().dependOnClassesThat()

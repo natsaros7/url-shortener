@@ -133,7 +133,7 @@
                         <!-- main() only bootstraps Spring; the IT starts the context through the test runner,
                              never through main, so those lines can never be covered. -->
                         <excludes>
-                            <exclude>**/*Application.class</exclude>
+                            <exclude>**/LinkServiceApplication.class</exclude>
                         </excludes>
                     </configuration>
                     <executions>
