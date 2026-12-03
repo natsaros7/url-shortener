@@ -88,7 +88,7 @@ services:
     volumes:
       - ${OBS_DIR:-../observability}/grafana/provisioning:/etc/grafana/provisioning:ro
       - ${OBS_DIR:-../observability}/grafana/dashboards:/var/lib/grafana/dashboards:ro
-    mem_limit: 256m
+    mem_limit: 512m # grafana 13 is OOM-killed at 256m during startup
     depends_on:
       prometheus:
         condition: service_healthy
