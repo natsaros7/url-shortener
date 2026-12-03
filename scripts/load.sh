@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# macOS only (BSD date, colima). Usage: [K6_SCALE=0.1] [TARGET_RPS=n] [NOTE=text] scripts/load.sh load|stress|breakpoint|spike|soak
+# macOS only (BSD date, colima). Usage: [K6_SCALE=0.1] [K6_CPUS=2] [TARGET_RPS=n] [NOTE=text] scripts/load.sh load|stress|breakpoint|spike|soak
 # Runs k6 against the stack that is already up (does not start or stop it), takes Grafana screenshots
 # and appends one entry to docs/load/README.md. Needs COMPOSE_PROFILES=observability up for evidence.
 set -euo pipefail
@@ -39,7 +39,7 @@ RC0=$(docker inspect -f '{{.RestartCount}}' url-shortener-link-service-1 2>/dev/
 START=$(date +%s)
 echo "== $TESTID (k6 $K6_IMAGE, 2 cpu, 2 GiB)"
 K6_RC=0
-docker run --rm --name "k6-$TESTID" --cpus 2 --memory 2g -e GOMEMLIMIT=1500MiB --network url-shortener_default \
+docker run --rm --name "k6-$TESTID" --cpus "${K6_CPUS:-2}" --memory 2g -e GOMEMLIMIT=1500MiB --network url-shortener_default \
   -v "$ROOT/load:/load:ro" -v "$RESULTS:/results" \
   -e BASE_URL=http://edge:80 -e TEST="$TEST" -e K6_SCALE="${K6_SCALE:-1}" -e TARGET_RPS="${TARGET_RPS:-500}" \
   "${PROM_ENV[@]}" "$K6_IMAGE" run --quiet "${PROM_ARGS[@]}" --tag "testid=$TESTID" \
@@ -146,7 +146,7 @@ cat <<EOF
 
 - **Date (UTC):** $(date -u -r "$START" '+%Y-%m-%d %H:%M:%S') to $(date -u -r "$END" '+%H:%M:%S'); train: local @ $(git -C "$ROOT" rev-parse --short HEAD)$([[ -n $(git -C "$ROOT" status --porcelain -- . ':!docs/load') ]] && echo -dirty)${EDGE_CONF:+ (EDGE_CONF=${EDGE_CONF#"$ROOT"/})}; test: \`$TEST\`${K6_SCALE:+ (K6_SCALE=$K6_SCALE)}
 - **Verdict:** $VERDICT
-- **Limits:** ${LIMITS}k6 2 cpu / 2 GiB; Colima $COLIMA; images: $IMAGES
+- **Limits:** ${LIMITS}k6 ${K6_CPUS:-2} cpu / 2 GiB; Colima $COLIMA; images: $IMAGES
 - **k6 summary:** achieved $(num "$ACH") req/s (whole run), p50 $(num "$P50") ms, p95 $(num "$P95") ms, p99 $(num "$P99") ms, errors $(awk -v e="$ERR" 'BEGIN{printf "%.2f", e*100}')%, dropped iterations $DROP, k6 exit code $K6_RC
 - **Min Colima VM idle before the knee:** ${MIN_IDLE}%; **dropped before the knee:** $(num "$DROPPED_PRE")
 EOF
