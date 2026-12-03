@@ -1,0 +1,54 @@
+name: Train
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+
+      # a first push to GHCR creates the package private, so the pull needs a login
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cut train
+        id: cut
+        run: echo "dir=$(scripts/cut-train.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test the train
+        env:
+          DIR: ${{ steps.cut.outputs.dir }}
+        run: |
+          scripts/stack-up.sh "$DIR"
+          scripts/smoke.sh
+
+      - name: Stop stack
+        if: always()
+        run: docker compose -p url-shortener down -v
+
+      - name: Open train PR
+        env:
+          DIR: ${{ steps.cut.outputs.dir }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          calver=$(basename "$DIR")
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898729+github-actions[bot]@users.noreply.github.com'
+          git switch -c "train/$calver"
+          git add "$DIR"
+          git commit -m "chore(releases): train $calver"
+          git push origin "train/$calver"
+          gh pr create --base main --head "train/$calver" \
+            --title "chore(releases): train $calver" \
+            --body "Pins the images released by the last release-please merge. Smoke test passed."

@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      link-service-created: ${{ steps.rp.outputs['services/link-service--release_created'] }}
+      link-service-version: ${{ steps.rp.outputs['services/link-service--version'] }}
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  image-link-service:
+    needs: release
+    if: needs.release.outputs.link-service-created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/link-service/Dockerfile
+          push: true
+          tags: ghcr.io/natsaros7/url-shortener-link-service:${{ needs.release.outputs.link-service-version }}
+          labels: org.opencontainers.image.source=https://github.com/natsaros7/url-shortener
+          cache-from: type=gha,scope=link-service
+          cache-to: type=gha,scope=link-service,mode=max
+
+  train:
+    needs: image-link-service
+    permissions:
+      contents: write
+      pull-requests: write
+      packages: read
+    uses: ./.github/workflows/train.yml

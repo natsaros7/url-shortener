@@ -17,7 +17,7 @@ services:
     restart: unless-stopped
 
   link-service:
-    image: ghcr.io/natsaros7/url-shortener-link-service:${LINK_SERVICE}
+    image: ghcr.io/natsaros7/url-shortener-link-service:${LINK_SERVICE:?set LINK_SERVICE in train.env}
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/links
       SPRING_DATASOURCE_USERNAME: ${PG_USER:-links}
