@@ -35,7 +35,6 @@ class ArchitectureTest {
     static final ArchRule adapters_shouldNotDependOnEachOther = slices()
             .matching("..adapter.(*)..").should().notDependOnEachOther();
 
-    @ArchIgnore(reason = "nothing to check until Task 3")
     @ArchTest
     static final ArchRule noFieldInjection = fields().should()
             .notBeAnnotatedWith(Autowired.class);
@@ -43,7 +42,6 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule noSystemOut = NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
 
-    @ArchIgnore(reason = "nothing to check until Task 3")
     @ArchTest
     static final ArchRule noPackageCycles = slices()
             .matching("org.poc.urlshortener.link.(*)..").should().beFreeOfCycles();
