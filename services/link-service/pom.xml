@@ -10,7 +10,7 @@
     </parent>
 
     <artifactId>link-service</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.1</version>
     <packaging>jar</packaging>
     <name>link-service</name>
     <description>Creates short links and redirects them.</description>

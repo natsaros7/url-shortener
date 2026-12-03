@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/natsaros7/url-shortener/compare/link-service-v1.0.0...link-service-v1.0.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **link-service:** build the jar natively for every image platform ([2644425](https://github.com/natsaros7/url-shortener/commit/2644425d18a374ea6a87b325a244618e3b3b06a4))
+
 ## 1.0.0 (2026-12-03)
 
 
