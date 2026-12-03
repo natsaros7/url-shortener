@@ -114,14 +114,31 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "percentunit",
           "custom": {
             "lineWidth": 1,
             "fillOpacity": 8,
             "showPoints": "never"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "VUs"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -136,7 +153,7 @@
         {
           "refId": "A",
           "expr": "avg(k6_http_req_failed_rate)",
-          "legendFormat": "failed request ratio",
+          "legendFormat": "failed requests",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -151,7 +168,8 @@
             "uid": "prometheus"
           }
         }
-      ]
+      ],
+      "description": "Failed requests on the left axis, VUs on the right."
     },
     {
       "type": "row",
@@ -331,7 +349,24 @@
             "showPoints": "never"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "JVM CPU, share of host CPUs (right axis)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -355,14 +390,14 @@
         {
           "refId": "B",
           "expr": "process_cpu_usage{application=\"link-service\"}",
-          "legendFormat": "JVM process_cpu_usage (share of limit)",
+          "legendFormat": "JVM CPU, share of host CPUs (right axis)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           }
         }
       ],
-      "description": "cAdvisor series by container, plus the JVM's own view as a fallback."
+      "description": "Left: cAdvisor cores per container. Right: the JVM's own process_cpu_usage, a 0..1 share of the host CPUs."
     },
     {
       "type": "timeseries",
@@ -403,6 +438,15 @@
           "refId": "A",
           "expr": "sum by (name) (container_memory_working_set_bytes{name=~\"url-shortener-.+\"})",
           "legendFormat": "{{name}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (name) (container_spec_memory_limit_bytes{name=~\"url-shortener-.+\"})",
+          "legendFormat": "{{name}} limit",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"

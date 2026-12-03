@@ -62,6 +62,7 @@ services:
       - "127.0.0.1:9090:9090"
     volumes:
       - ${OBS_DIR:-../observability}/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus # survives stack-down (volumes are kept) so load-test evidence is not lost
     mem_limit: 256m
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
@@ -106,18 +107,30 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9187/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:v0.55.1
     profiles: [observability]
+    command: ["--docker_only=true"]
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
     mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
 volumes:
   pgdata:
+  promdata:

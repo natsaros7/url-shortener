@@ -30,6 +30,7 @@ class MetricsIT {
         assertThat(response.getBody())
                 .contains("http_server_requests_seconds_bucket")
                 .contains("hikaricp_connections_pending")
-                .contains("tomcat_threads_busy_threads");
+                .contains("tomcat_threads_busy_threads")
+                .contains("application=\"link-service\"");
     }
 }
