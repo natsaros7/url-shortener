@@ -23,7 +23,11 @@ The knee is the first moment (5 s resolution, 20 s after the start) when the k6 
 - the Colima VM idle CPU fell under 15% (`colima ssh -- top -bn2`), or
 - k6 was OOM-killed.
 
-Invalid runs stay in the journal, marked, and are not used in the results table.
+A run is marked **UNVERIFIED** (not valid) when its evidence is missing: Prometheus was not reachable, no k6 series reached Prometheus, or no VM idle sample exists.
+A run with no knee is also INVALID when the k6 summary reports dropped iterations.
+
+Invalid and unverified runs stay in the journal, marked, and are not rows of the results table (`releases/README.md` lists them separately).
+The journal is append-only; a wrong number is fixed by a dated "Correction" note under the entry.
 
 The `breakpoint` thresholds (`p(95)<50`, `http_req_failed rate<0.01`, `abortOnFail`) are cumulative over the run, so k6
 aborts later than the true knee. The knee in each entry comes from the Prometheus time series instead.
@@ -79,6 +83,8 @@ Entries from earlier iterations of the tooling (k6 memory and VU settings, knee 
   - k6 `dropped_iterations` total at the knee/end: 0.00 / n/a; link-service container restarts during the run (distinct memory series of the container in the run, minus 1): 0
 - **Screenshots:** [overview](img/spike-20261203-104328-url-shortener-overview.png), [k6](img/spike-20261203-104328-k6.png)
 - **Grafana:** `http://localhost:3000/d/url-shortener-overview?orgId=1&from=1796294578000&to=1796294850000` (k6 dashboard: `/d/k6` with `var-testid=spike-20261203-104328`)
+- **Correction (2026-12-03, fix round 1).** The link-service memory values above came from one arbitrary series of the container (a restarted or earlier container stays visible for 5 minutes). Re-queried with `max(last_over_time(container_memory_working_set_bytes{name="url-shortener-link-service-1"}[15s]))`: peak start to evidence time 293 MiB (printed 365), at the evidence time 293 MiB (printed 365), peak over the whole run 294 MiB; first at or above 480 MiB: not reached.
+  - Restarts of the container in the run, from distinct `container_label_restartcount` series: 0. `container_oom_events_total` increase: 0.00 (cAdvisor did not report the kills; `docker inspect` OOMKilled was not recorded in this run, so an OOM kill is inferred, not proven).
 
 ## load-20261203-104850
 
@@ -106,6 +112,8 @@ Entries from earlier iterations of the tooling (k6 memory and VU settings, knee 
   - k6 `dropped_iterations` total at the knee/end: 0.00 / 39783.00; link-service container restarts during the run (distinct memory series of the container in the run, minus 1): 0
 - **Screenshots:** [overview](img/load-20261203-104850-url-shortener-overview.png), [k6](img/load-20261203-104850-k6.png)
 - **Grafana:** `http://localhost:3000/d/url-shortener-overview?orgId=1&from=1796294901000&to=1796295089000` (k6 dashboard: `/d/k6` with `var-testid=load-20261203-104850`)
+- **Correction (2026-12-03, fix round 1).** The link-service memory values above came from one arbitrary series of the container (a restarted or earlier container stays visible for 5 minutes). Re-queried with `max(last_over_time(container_memory_working_set_bytes{name="url-shortener-link-service-1"}[15s]))`: peak start to evidence time 276 MiB (printed 294), at the evidence time 276 MiB (printed 294), peak over the whole run 361 MiB; first at or above 480 MiB: not reached.
+  - Restarts of the container in the run, from distinct `container_label_restartcount` series: 0. `container_oom_events_total` increase: 0.00 (cAdvisor did not report the kills; `docker inspect` OOMKilled was not recorded in this run, so an OOM kill is inferred, not proven).
 
 ## load-20261203-105259
 
@@ -133,6 +141,8 @@ Entries from earlier iterations of the tooling (k6 memory and VU settings, knee 
   - k6 `dropped_iterations` total at the knee/end: 0.00 / n/a; link-service container restarts during the run (distinct memory series of the container in the run, minus 1): 0
 - **Screenshots:** [overview](img/load-20261203-105259-url-shortener-overview.png), [k6](img/load-20261203-105259-k6.png)
 - **Grafana:** `http://localhost:3000/d/url-shortener-overview?orgId=1&from=1796295150000&to=1796295332000` (k6 dashboard: `/d/k6` with `var-testid=load-20261203-105259`)
+- **Correction (2026-12-03, fix round 1).** The link-service memory values above came from one arbitrary series of the container (a restarted or earlier container stays visible for 5 minutes). Re-queried with `max(last_over_time(container_memory_working_set_bytes{name="url-shortener-link-service-1"}[15s]))`: peak start to evidence time 302 MiB (printed 341), at the evidence time 302 MiB (printed 341), peak over the whole run 302 MiB; first at or above 480 MiB: not reached.
+  - Restarts of the container in the run, from distinct `container_label_restartcount` series: 0. `container_oom_events_total` increase: 0.00 (cAdvisor did not report the kills; `docker inspect` OOMKilled was not recorded in this run, so an OOM kill is inferred, not proven).
 
 ## stress-20261203-111145
 
@@ -159,6 +169,15 @@ Entries from earlier iterations of the tooling (k6 memory and VU settings, knee 
   - k6 `dropped_iterations` total at the knee/end: 0.00 / n/a; link-service container restarts during the run (distinct memory series of the container in the run, minus 1): 0
 - **Screenshots:** [overview](img/stress-20261203-111145-url-shortener-overview.png), [k6](img/stress-20261203-111145-k6.png)
 - **Grafana:** `http://localhost:3000/d/url-shortener-overview?orgId=1&from=1796296275000&to=1796296697000` (k6 dashboard: `/d/k6` with `var-testid=stress-20261203-111145`)
+- **Correction (2026-12-03, fix round 1).** The link-service memory values above came from one arbitrary series of the container (a restarted or earlier container stays visible for 5 minutes). Re-queried with `max(last_over_time(container_memory_working_set_bytes{name="url-shortener-link-service-1"}[15s]))`: peak start to evidence time 389 MiB (printed 437), at the evidence time 389 MiB (printed 389), peak over the whole run 400 MiB; first at or above 480 MiB: not reached.
+  - Restarts of the container in the run, from distinct `container_label_restartcount` series: 0. `container_oom_events_total` increase: 0.00 (cAdvisor did not report the kills; `docker inspect` OOMKilled was not recorded in this run, so an OOM kill is inferred, not proven).
+  - Per-step redirect latency (302 series, max of the 5 s k6 flushes in the step; k6 durations are seconds in Prometheus):
+    - step 200 req/s: p50 0.78 ms, p95 2.20 ms, p99 3.25 ms, failed requests 0
+    - step 500 req/s: p50 0.38 ms, p95 1.61 ms, p99 2.35 ms, failed requests 0
+    - step 1000 req/s: p50 0.38 ms, p95 0.78 ms, p99 2.67 ms, failed requests 0
+    - step 2000 req/s: p50 0.35 ms, p95 0.70 ms, p99 3.98 ms, failed requests 0
+    - step 4000 req/s: p50 0.31 ms, p95 1.05 ms, p99 5.55 ms, failed requests 0
+    - step 8000 req/s: p50 0.44 ms, p95 6.23 ms, p99 19.47 ms, failed requests 0
 
 ## breakpoint-20261203-111958
 
@@ -186,6 +205,9 @@ Entries from earlier iterations of the tooling (k6 memory and VU settings, knee 
   - k6 `dropped_iterations` total at the knee/end: 1738.00 / 1738.00; link-service container restarts during the run (distinct memory series of the container in the run, minus 1): 1
 - **Screenshots:** [overview](img/breakpoint-20261203-111958-url-shortener-overview.png), [k6](img/breakpoint-20261203-111958-k6.png)
 - **Grafana:** `http://localhost:3000/d/url-shortener-overview?orgId=1&from=1796296769000&to=1796297120000` (k6 dashboard: `/d/k6` with `var-testid=breakpoint-20261203-111958`)
+- **Correction (2026-12-03, fix round 1).** The link-service memory values above came from one arbitrary series of the container (a restarted or earlier container stays visible for 5 minutes). Re-queried with `max(last_over_time(container_memory_working_set_bytes{name="url-shortener-link-service-1"}[15s]))`: peak start to evidence time 509 MiB (printed 381), at the evidence time 509 MiB (printed 509), peak over the whole run 509 MiB; first at or above 480 MiB: 11:24:34.
+  - Restarts of the container in the run, from distinct `container_label_restartcount` series: 1. `container_oom_events_total` increase: 0.00 (cAdvisor did not report the kills; `docker inspect` OOMKilled was not recorded in this run, so an OOM kill is inferred, not proven).
+  - The evidence block above was taken after the restart. 10 s earlier (t = 11:24:44 UTC): achieved 8910 req/s, link-service CPU 1.04 cores, Hikari pending 0, Tomcat busy 5 of 200, memory 509 MiB.
 
 ## breakpoint-20261203-112637
 
@@ -213,6 +235,8 @@ Entries from earlier iterations of the tooling (k6 memory and VU settings, knee 
   - k6 `dropped_iterations` total at the knee/end: 300633.00 / 456958.00; link-service container restarts during the run (distinct memory series of the container in the run, minus 1): 0
 - **Screenshots:** [overview](img/breakpoint-20261203-112637-url-shortener-overview.png), [k6](img/breakpoint-20261203-112637-k6.png)
 - **Grafana:** `http://localhost:3000/d/url-shortener-overview?orgId=1&from=1796297167000&to=1796297750000` (k6 dashboard: `/d/k6` with `var-testid=breakpoint-20261203-112637`)
+- **Correction (2026-12-03, fix round 1).** The link-service memory values above came from one arbitrary series of the container (a restarted or earlier container stays visible for 5 minutes). Re-queried with `max(last_over_time(container_memory_working_set_bytes{name="url-shortener-link-service-1"}[15s]))`: peak start to evidence time 798 MiB (printed 509), at the evidence time 795 MiB (printed 795), peak over the whole run 798 MiB; first at or above 480 MiB: 11:31:37.
+  - Restarts of the container in the run, from distinct `container_label_restartcount` series: 0. `container_oom_events_total` increase: 0.00 (cAdvisor did not report the kills; `docker inspect` OOMKilled was not recorded in this run, so an OOM kill is inferred, not proven).
 
 ## breakpoint-20261203-113741
 
@@ -240,3 +264,7 @@ Entries from earlier iterations of the tooling (k6 memory and VU settings, knee 
   - k6 `dropped_iterations` total at the knee/end: 3606.00 / 4803.00; link-service container restarts during the run (distinct memory series of the container in the run, minus 1): 1
 - **Screenshots:** [overview](img/breakpoint-20261203-113741-url-shortener-overview.png), [k6](img/breakpoint-20261203-113741-k6.png)
 - **Grafana:** `http://localhost:3000/d/url-shortener-overview?orgId=1&from=1796297832000&to=1796298215000` (k6 dashboard: `/d/k6` with `var-testid=breakpoint-20261203-113741`)
+- **Correction (2026-12-03, fix round 1).** The link-service memory values above came from one arbitrary series of the container (a restarted or earlier container stays visible for 5 minutes). Re-queried with `max(last_over_time(container_memory_working_set_bytes{name="url-shortener-link-service-1"}[15s]))`: peak start to evidence time 497 MiB (printed 778), at the evidence time 497 MiB (printed 497), peak over the whole run 497 MiB; first at or above 480 MiB: 11:42:57.
+  - Restarts of the container in the run, from distinct `container_label_restartcount` series: 1. `container_oom_events_total` increase: 0.00 (cAdvisor did not report the kills; `docker inspect` OOMKilled was not recorded in this run, so an OOM kill is inferred, not proven).
+  - The evidence block above was taken after the restart. 10 s earlier (t = 11:42:57 UTC): achieved 9913 req/s, link-service CPU 1.05 cores, Hikari pending 0, Tomcat busy 2 of 200, memory 485 MiB.
+
