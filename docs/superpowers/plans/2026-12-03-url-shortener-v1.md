@@ -360,10 +360,10 @@ Nikos asked to watch load, latency and the saturating resource live, locally, be
 - [ ] **Step 1: Write the failing IT.** `MetricsIT.should_exposePrometheusMetrics_when_scraped` (`RANDOM_PORT`, Testcontainers): after one `GET /actuator/health`, `GET /actuator/prometheus` → 200 and the body contains `http_server_requests_seconds_bucket` and `hikaricp_connections_pending`. Add `/actuator/prometheus` to the must-be-404 list in `smoke.sh`.
 - [ ] **Step 2: Make it pass.** Add the registry dependency. `application.yml`: expose `health,prometheus`; `management.metrics.distribution.percentiles-histogram.http.server.requests: true`; common tag `application: link-service`.
 - [ ] **Step 3: Compose services**, all with `profiles: [observability]`, pinned exact tags (verify they exist), memory limits, healthchecks where the image allows:
-  - `prometheus` (prom/prometheus v3.x): scrape every 5 s `link-service:8080/actuator/prometheus`, `postgres-exporter:9187`, `cadvisor:8080`, itself; flags `--web.enable-remote-write-receiver`, `--enable-feature=native-histograms`, retention 3d; port `127.0.0.1:9090`; 256m.
-  - `grafana` (grafana/grafana 12.x): anonymous viewer on, admin password `${GRAFANA_PASSWORD:-admin}`, provisioning mounted read-only; port `127.0.0.1:3000`; 256m.
+  - `prometheus` (prom/prometheus v3.x): scrape every 5 s `link-service:8080/actuator/prometheus`, `postgres-exporter:9187`, `cadvisor:8080`, itself; flags `--web.enable-remote-write-receiver`, retention 3d; port `127.0.0.1:9090`; 256m.
+  - `grafana` (grafana/grafana 12.x): anonymous viewer on, login form and basic auth off (no default admin password), provisioning mounted read-only; port `127.0.0.1:3000`; 256m.
   - `postgres-exporter` (prometheuscommunity/postgres-exporter): DSN from the `PG_*` variables; 64m.
-  - `cadvisor` (gcr.io/cadvisor/cadvisor, an arm64-capable tag): the usual read-only mounts; 256m. If it cannot read container stats under Colima, report it and leave the CPU panels on JVM `process_cpu_usage` and the exporter's Postgres metrics instead.
+  - `cadvisor` (gcr.io/cadvisor/cadvisor, an arm64-capable tag pinned by `@sha256:` digest, `--store_container_labels=false`): the usual read-only mounts; 256m. If it cannot read container stats under Colima, report it and leave the CPU panels on JVM `process_cpu_usage` and the exporter's Postgres metrics instead.
   - Mount paths use `${OBS_DIR:-../observability}`. `cut-train.sh` writes a 5th key `OBS_DIR=../../observability`: observability is tooling, not part of what a train pins.
 - [ ] **Step 4: Dashboards.** Provision the datasource (uid `prometheus`) and four dashboards from files:
   - `url-shortener-overview` (written for this repo, one page): k6 target vs achieved rate and errors; edge→service req/s and p50/p95/p99 by status; CPU and memory per container; Hikari active/pending/timeouts; Tomcat busy threads; JVM heap and GC pauses; Postgres TPS, connections and cache hit ratio; a 50 ms threshold line on p95.
@@ -405,7 +405,7 @@ Spec §6 (load profile, "what broke first and why").
   - `preAllocatedVUs` and `maxVUs` must be high enough that k6 never reports `dropped_iterations` below the knee.
 - [ ] **Step 3: Verify the harness quickly.** Run every test with `K6_SCALE=0.1` against `local` with the observability profile up. Each run completes, its summary JSON exists, and the k6 panels in Grafana show data (query Prometheus for `k6_http_reqs_total` with the run's `testid`).
 - [ ] **Step 4: Run the v1 baseline at full scale:** `breakpoint`, then `stress`, then `spike`. Restart the stack between runs. Also run a 2-minute `load` at 1,000/s with the pre-keepalive edge config (from git history, mounted with `EDGE_CONF`). That records finding 0 (edge source-port exhaustion) as a before/after pair with screenshots.
-- [ ] **Step 4b: Journal the exploratory runs of 2026-12-03** (no CPU limits, metrics since lost) as text-only entries from `.superpowers/demo/adhoc-findings-2026-12-03.md`, marked exploratory.
+- [ ] **Step 4b: Journal the exploratory runs of 2026-12-03** (no CPU limits, metrics since lost) as text-only entries in the "Exploratory runs" section of `docs/load/README.md`, marked exploratory.
 - [ ] **Step 5: Find what broke first.** At the breakpoint knee, query Prometheus for:
   - CPU per container,
   - `hikaricp_connections_pending`,
