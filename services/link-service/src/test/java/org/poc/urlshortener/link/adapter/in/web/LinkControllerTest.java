@@ -16,6 +16,7 @@ import org.poc.urlshortener.link.application.CreateLinkCommand;
 import org.poc.urlshortener.link.application.port.in.CreateLinkUseCase;
 import org.poc.urlshortener.link.application.port.in.ResolveLinkUseCase;
 import org.poc.urlshortener.link.domain.CodeOrigin;
+import org.poc.urlshortener.link.domain.InvalidLinkException;
 import org.poc.urlshortener.link.domain.Link;
 import org.poc.urlshortener.link.domain.ShortCode;
 import org.poc.urlshortener.link.domain.TargetUrl;
@@ -82,6 +83,15 @@ class LinkControllerTest {
 
         postJson("{\"url\":\"https://example.com\",\"alias\":\"abcd\"}").andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void should_return400Problem_when_linkInvalid() throws Exception {
+        when(create.create(any())).thenThrow(new InvalidLinkException("bad url"));
+
+        postJson("{\"url\":\"ftp://x\"}").andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("bad url"));
     }
 
     @Test

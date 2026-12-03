@@ -21,13 +21,19 @@ class LinkPropertiesTest {
 
     @Test
     void should_failStartup_when_baseUrlMissing() {
-        runner.run(ctx -> assertThat(ctx).hasFailed());
+        runner.run(ctx -> assertThat(ctx).hasFailed().getFailure().hasStackTraceContaining("publicBaseUrl"));
     }
 
     @Test
     void should_failStartup_when_baseUrlHasNoHost() {
         runner.withPropertyValues("app.public-base-url=localhost:8080")
-                .run(ctx -> assertThat(ctx).hasFailed());
+                .run(ctx -> assertThat(ctx).hasFailed().getFailure().hasStackTraceContaining("publicBaseUrl"));
+    }
+
+    @Test
+    void should_failStartup_when_baseUrlBlank() {
+        runner.withPropertyValues("app.public-base-url=")
+                .run(ctx -> assertThat(ctx).hasFailed().getFailure().hasStackTraceContaining("publicBaseUrl"));
     }
 
     @Test
