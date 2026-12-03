@@ -1,7 +1,7 @@
 # Copied into every train folder (set EDGE_CONF=./nginx.conf there). Project name is fixed by the scripts.
 services:
   postgres:
-    image: postgres:18.7
+    image: postgres:19.0
     environment:
       POSTGRES_DB: links
       POSTGRES_USER: ${PG_USER:-links}
