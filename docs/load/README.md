@@ -268,3 +268,33 @@ Entries from earlier iterations of the tooling (k6 memory and VU settings, knee 
   - Restarts of the container in the run, from distinct `container_label_restartcount` series: 1. `container_oom_events_total` increase: 0.00 (cAdvisor did not report the kills; `docker inspect` OOMKilled was not recorded in this run, so an OOM kill is inferred, not proven).
   - The evidence block above was taken after the restart. 10 s earlier (t = 11:42:57 UTC): achieved 9913 req/s, link-service CPU 1.05 cores, Hikari pending 0, Tomcat busy 2 of 200, memory 485 MiB.
 
+
+## breakpoint-20261203-143417
+
+- **Date (UTC):** 2026-12-03 14:34:17 to 14:41:06; train: local @ 5438d45; test: `breakpoint`
+- **Verdict:** valid
+- **Limits:** url-shortener-postgres-1 1 cpu / 512 MiB; url-shortener-link-service-1 2 cpu / 512 MiB; url-shortener-edge-1 1 cpu / 64 MiB; k6 4 cpu / 2 GiB; Colima 10 CPU, 14GiB RAM, aarch64; images: edge=nginx:1.31.10-alpine-slim link-service=ghcr.io/natsaros7/url-shortener-link-service:1.0.1 postgres=postgres:19.0 
+- **k6 summary:** achieved 6785.54 req/s (whole run), p50 0.32 ms, p95 0.63 ms, p99 1.78 ms, errors 1.07%, dropped iterations 8872, k6 exit code 99
+- **Min Colima VM idle before the knee:** 45.2%; **dropped before the knee:** 0.00
+- **Note:** Task 11: train 2026.12.1 (link-service 1.0.1), Colima 10 CPU / 14 GiB for this run, k6 4 cpus; app budget unchanged
+- **Evidence at the knee (first k6 p95 > 50 ms or 100 failed requests; evaluated 10 s earlier if the container restarted) (t = 14:40:57 UTC, 30 s rates):**
+  - achieved `sum(rate(k6_http_reqs_total{testid=...}[30s]))`: 12742.14 req/s; target `max(k6_target_rps)`: 13155.99
+  - k6 p95 `max(k6_http_req_duration_p95)`: 1.3 ms; link-service p95 `histogram_quantile(0.95, ... http_server_requests_seconds_bucket)`: 1.0 ms
+  - CPU cores `rate(container_cpu_usage_seconds_total[30s])`: url-shortener-postgres-1=0.85, url-shortener-link-service-1=1.71, url-shortener-edge-1=0.72
+  - `hikaricp_connections_pending`: 0.00 (active 3.00 / 10); `tomcat_threads_busy_threads`: 8.00 / 200
+  - **peaks from start to knee** (`max_over_time(...[400s:5s])`): link-service CPU 1.71, postgres CPU 0.85, edge CPU 0.72, link-service memory 509 MiB, Hikari pending 0.00, Hikari active 5.00 / 10, Tomcat busy 8.00 / 200
+  - **first reached** (`first time each series reaches the level, 5 s resolution`):
+    - link-service CPU >= 1.8 of 2 cores: not reached
+    - postgres CPU >= 0.9 of 1 core: not reached
+    - edge CPU >= 0.9 of 1 core: not reached
+    - Hikari pending >= 5: not reached
+    - Tomcat busy threads >= 180 of 200: not reached
+    - link-service memory >= 480 MiB of 512: 14:39:37 UTC at about 10087.74 req/s
+    - k6 dropped iterations > 0: 14:41:07 UTC at about 12939.98 req/s
+  - Postgres TPS `rate(pg_stat_database_xact_commit{datname="links"}[30s])`: 12839.24; link-service memory `container_memory_working_set_bytes`: 503 MiB
+  - k6 `dropped_iterations` total at the knee/end: 0.00 / 8872.00; link-service container (`docker inspect`): RestartCount +1 during the run, OOMKilled=false (state of the last start)
+
+  - edge log lines `Address not available` (source-port exhaustion): 0
+- **Screenshots:** [overview](img/breakpoint-20261203-143417-url-shortener-overview.png), [k6](img/breakpoint-20261203-143417-k6.png)
+- **Grafana:** `http://localhost:3000/d/url-shortener-overview?orgId=1&from=1796308427000&to=1796308896000` (k6 dashboard: `/d/k6` with `var-testid=breakpoint-20261203-143417`)
+- **Correction (2026-12-03, kernel evidence):** `OOMKilled=false` above is the state of the restarted container. The Colima VM kernel log shows the kill: `Memory cgroup out of memory: Killed process 2364 (java) total-vm:7530040kB, anon-rss:512660kB` (constraint CONSTRAINT_MEMCG). The knee is the link-service container hitting its 512 MiB limit; CPU, pool and Tomcat were below their limits.
