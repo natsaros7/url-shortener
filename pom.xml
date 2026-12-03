@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.1</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -23,9 +23,9 @@
 
     <properties>
         <java.version>25</java.version>
-        <jacoco.version>0.8.15</jacoco.version>
-        <archunit.version>1.4.2</archunit.version>
-        <jqwik.version>1.9.3</jqwik.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <archunit.version>1.5.1</archunit.version>
+        <jqwik.version>1.10.2</jqwik.version>
     </properties>
 
     <!-- flyway-parent (a transitive parent of flyway-core/flyway-database-postgresql) declares two
