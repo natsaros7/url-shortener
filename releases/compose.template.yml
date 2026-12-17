@@ -42,7 +42,7 @@ services:
     restart: unless-stopped
 
   edge:
-    image: nginx:1.31.10-alpine-slim
+    image: nginx:1.31.11-alpine-slim
     ports:
       - "127.0.0.1:8080:80"
     volumes:
@@ -56,7 +56,7 @@ services:
 
   # --- observability profile (tooling, not pinned by trains; mounts come from OBS_DIR) ---
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     profiles: [observability]
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -76,7 +76,7 @@ services:
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:13.3.2
+    image: grafana/grafana:13.4.0
     profiles: [observability]
     environment:
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
