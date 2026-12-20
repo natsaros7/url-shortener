@@ -32,7 +32,7 @@ Phase log: 0 (orient) 2026-12-20 → 1 (scan) 2026-12-20 → 2 (domain map) 2026
 | Architecture decisions: ADRs in `docs/adr/` (0001-0004, all Accepted 2026-12-03) | `docs/adr/0001-monorepo-with-release-trains.md:1-4` | high | Q3 confirms authority |
 | Requirements: no IDs anywhere (no REQ-, FR-, tracker key); the design spec is the requirements source | `git ls-files` + grep (2026-12-20); maintainer answer 2026-12-20 (Q1) | high | |
 | Quality gate (project): G1 build+tests+ArchUnit+coverage, G2 n/a until v3, G3 stack smoke, G4 observability check | `CLAUDE.md:9-12` | high | |
-| G3 and G4 exit with `scripts/stack-down.sh`'s status (`a && b; c`), so a failed smoke or obs-check exits 0 when stack-down succeeds | `CLAUDE.md:11-12` | high | Q (round 2) |
+| G3 and G4 exited with `scripts/stack-down.sh`'s status (`a && b; c`), so a failed smoke or obs-check exited 0 when stack-down succeeded. RESOLVED 2026-12-20 (D7): the rows now end `rc=$?; ...; exit $rc` | `CLAUDE.md:11-12` | high | Q (round 2) |
 | CI: `ci.yml` runs `TZ=UTC ./mvnw -B -ntp clean verify` on every PR and on push to main | `.github/workflows/ci.yml:3-29` | high | |
 | CI runs only G1; G3 and G4 never run in CI (the train job's smoke runs only after a release) | `.github/workflows/ci.yml:28-29`, `.github/workflows/train.yml:31-36`; v1 final review (2026-12-20) | high | |
 | Release-please watches `services/link-service` only; root `pom.xml` changes (Boot parent, plugin versions) and `build(deps)` commits produce no link-service release or image | `release-please-config.json:4-9`, `pom.xml:6-10`; v1 final review (2026-12-20) | high | Drift candidate (hazard) |
@@ -95,7 +95,7 @@ Hard calls:
 4. Trains are said to pin immutable images (`docs/adr/0001-monorepo-with-release-trains.md:28`); third-party images in `releases/2026.12.1/compose.yml:6,45,59,79,105` are mutable tags (only cadvisor by digest, `releases/2026.12.1/compose.yml:124`).
 5. Design spec lists `GET /internal/links/{code}` on link-service (`docs/superpowers/specs/2026-12-02-url-shortener-design.md:89`); absent in v1, no stage given (presumably v3). Low.
 6. Hazard: dependency bumps in the root `pom.xml` (`pom.xml:6-10`) never produce a new link-service image: release-please watches `services/link-service` only (`release-please-config.json:4-9`) and `build(deps)` commits don't trigger a release.
-7. Hazard (fix agreed 2026-12-20, separate PR after setup): G3/G4 return `scripts/stack-down.sh`'s status, masking a failed smoke or obs-check (`CLAUDE.md:11-12`).
+7. Hazard, RESOLVED 2026-12-20 (D7): G3/G4 returned `scripts/stack-down.sh`'s status, masking a failed smoke or obs-check; the rows now keep the gate's status (`CLAUDE.md:11-12`).
 
 ## UNKNOWN
 
