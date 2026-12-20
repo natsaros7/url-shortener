@@ -44,3 +44,6 @@ build/
 
 ### load results (k6 summaries) ###
 load/results/
+
+# Python bytecode from the Specter kit scripts (gates.py, spec_lint.py)
+__pycache__/
