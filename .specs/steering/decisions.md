@@ -29,3 +29,13 @@ defined. With `"decisions": {"backlinks": true}` in `.specs/spec-kit.json` (or `
 | D-SETUP-7 | Gates rows are not wrapped in `docker run` for endpoint security; the factory runs gates in containers anyway | Maintainer, 2026-12-20 | `steering/spec-rules.md` §7 | | |
 | D-SETUP-8 | The repo has a SECURITY.md; reports go through GitHub private vulnerability reporting | Maintainer, 2026-12-20; public repo | `SECURITY.md` | | |
 | D-SETUP-9 | The JDK for a factory build comes from the app's `.sdkmanrc` (specter#728); this is not a gate change | Maintainer, 2026-12-20 | `steering/project-profile.md` Facts | | |
+
+## 2026-12-21: v2-redis-cache decisions
+
+| ID | Decision | Why | Where it lands | Checked by | Supersedes |
+|---|---|---|---|---|---|
+| D-V2-1 | The v2 load suite runs on the `factory` Colima profile, and train 2026.12.1 is re-measured there first | Maintainer, 2026-12-21; before and after share one VM, no factory build during a load run | REQ-CACHE-10, REQ-CACHE-12, REQ-CACHE-14 | | |
+| D-V2-2 | Cache TTL is min(1 h, `expiresAt` − now) and the absent-marker TTL is 5 s: a code created after a cached miss redirects within 5 s | Maintainer, 2026-12-21; links are insert-only, so no write-path coupling is needed | REQ-CACHE-02, REQ-CACHE-04, REQ-CACHE-05 | | |
+| D-V2-3 | Redis gets 1 CPU / 128 MiB (maxmemory 64 MB, allkeys-lru, no persistence) and no exporter; stack sum 1,216 MiB | Maintainer, 2026-12-21; hit ratio from link-service, Redis CPU and memory from cAdvisor | REQ-CACHE-09 | | |
+| D-V2-4 | The load workload is unchanged for v2; negative caching is proven by tests and the README states the near-1 hit ratio as a limit | Maintainer, 2026-12-21; like-for-like before and after | REQ-CACHE-14 | | |
+| D-V2-5 | The maintainer's session runs the load runs on the Mac; every file change goes through the factory | Maintainer, 2026-12-21; the factory has no k6 and no `colima ssh` | REQ-CACHE-12, REQ-CACHE-13, REQ-CACHE-14 | | |
