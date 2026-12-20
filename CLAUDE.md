@@ -8,8 +8,8 @@ A URL-shortener POC: a Maven monorepo (parent pom `url-shortener-parent`, one mo
 |---|---|---|---|
 | G1 | Build + unit + IT + ArchUnit + coverage | `TZ=UTC ./mvnw -B -ntp clean verify` | |
 | G2 | Contracts (`buf lint` + `buf breaking`) | added in the v3 plan | n/a |
-| G3 | Stack smoke | `scripts/stack-up.sh local && scripts/smoke.sh; scripts/stack-down.sh` | active |
-| G4 | Observability profile | `COMPOSE_PROFILES=observability scripts/stack-up.sh local && scripts/obs-check.sh; scripts/stack-down.sh` | active |
+| G3 | Stack smoke | `scripts/stack-up.sh local && scripts/smoke.sh; rc=$?; scripts/stack-down.sh; exit $rc` | active |
+| G4 | Observability profile | `COMPOSE_PROFILES=observability scripts/stack-up.sh local && scripts/obs-check.sh; rc=$?; scripts/stack-down.sh; exit $rc` | active |
 
 ## Load (not a gate)
 

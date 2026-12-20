@@ -63,7 +63,7 @@ Pull the main branch before asserting code facts. Cite `path:line`. Never assume
    Numbering follows `CLAUDE.md` `## Gates`; G2 (`buf lint` + `buf breaking`) arrives with v3. These rows set the
    factory Colima profile, JDK 25 and the Testcontainers socket explicitly instead of relying on the shell (G3 and G4 also
    clear `EDGE_CONF` and `OBS_DIR`, which the compose template reads, `releases/compose.template.yml:49,68`), and keep
-   the gate's exit status where `CLAUDE.md:11-12` loses it (Drift D7).
+   the gate's exit status (`rc=$?; ...; exit $rc`), as `CLAUDE.md:11-12` now does (Drift D7, resolved 2026-12-20).
 
    <!-- Optional `| Runs on |` column: backticked globs per row (`src/*` `pom.xml`). `gates.py --scope REF` then runs a row
         only when a path changed since REF matches one of its globs; an empty cell runs the row always. A path no glob
