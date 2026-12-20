@@ -41,4 +41,4 @@ Listens on 80; compose publishes 127.0.0.1:8080 (`releases/compose.template.yml:
 ## Drift register (local)
 
 - The header comment says only `/api/` and short-code paths are routed; the config routes all but two prefixes: system D1.
-- nginx resolves the upstream once at startup (`README.md:145`); no edge metrics exporter (`README.md:144`).
+- nginx resolves the upstream once at startup (`README.md:148`); no edge metrics exporter (`README.md:147`).
