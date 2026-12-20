@@ -62,7 +62,7 @@ Repo-wide build files (`pom.xml`, `.mvn/`, `mvnw`, `.sdkmanrc`) belong to no dom
 
 Hard calls:
 
-- **edge vs releases.** edge is thin (one 26-line file, no version, copied into each train by `scripts/cut-train.sh:13`). Kept as a domain because it owns the public URL surface and a security boundary (`edge/nginx.conf:14`, checked by `scripts/smoke.sh:28-30`), and it changes in v3 (`GET /{code}` moves to redirect-service) and v5 (round-robin over two link-service instances). Merging it into releases would put that boundary in an ops domain.
+- **edge vs releases.** edge is thin (one 26-line file, no version, copied into each train by `scripts/cut-train.sh:13`). Kept as a domain because it owns the public URL surface and a security boundary (`edge/nginx.conf:14`, checked by `scripts/smoke.sh:29-31`), and it changes in v3 (`GET /{code}` moves to redirect-service) and v5 (round-robin over two link-service instances). Merging it into releases would put that boundary in an ops domain.
 - **Redirect moves at v3.** The design deletes link-service's redirect endpoint at v3 (`docs/superpowers/specs/2026-12-02-url-shortener-design.md:164`). Keep LINK's redirect requirements in one block so v3 can retire them as a set.
 - **Twins.** None in v1. v5 runs two link-service instances from one codebase: still one domain.
 
@@ -90,7 +90,7 @@ Hard calls:
 ## Drift Register candidates (for Phase 5)
 
 1. `edge/nginx.conf:1` says only `/api/` and short-code paths reach link-service; `edge/nginx.conf:16` proxies every path except `/internal` and `/actuator`.
-2. Design spec says `smoke.sh` reads STAGE and COMPOSE_PROFILES and checks only present components (`docs/superpowers/specs/2026-12-02-url-shortener-design.md:161`); `scripts/smoke.sh:5` only prints STAGE (`scripts/smoke.sh:31`) and `.github/workflows/train.yml:35-36` does not pass the train's env to it. Breaks the v4 stats check.
+2. Design spec says `smoke.sh` reads STAGE and COMPOSE_PROFILES and checks only present components (`docs/superpowers/specs/2026-12-02-url-shortener-design.md:161`); `scripts/smoke.sh:5` only prints STAGE (`scripts/smoke.sh:32`) and `.github/workflows/train.yml:35-36` does not pass the train's env to it. Breaks the v4 stats check.
 3. Design spec G3 and `deploy/compose.dev.yml` (`docs/superpowers/specs/2026-12-02-url-shortener-design.md:143`, `docs/superpowers/specs/2026-12-02-url-shortener-design.md:183`) vs `CLAUDE.md:11` (`stack-up.sh local`). CLAUDE.md wins.
 4. Trains are said to pin immutable images (`docs/adr/0001-monorepo-with-release-trains.md:28`); third-party images in `releases/2026.12.1/compose.yml:6,45,59,79,105` are mutable tags (only cadvisor by digest, `releases/2026.12.1/compose.yml:124`).
 5. Design spec lists `GET /internal/links/{code}` on link-service (`docs/superpowers/specs/2026-12-02-url-shortener-design.md:89`); absent in v1, no stage given (presumably v3). Low.

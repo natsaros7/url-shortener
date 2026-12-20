@@ -14,7 +14,8 @@ nginx 1.31 alpine-slim, one server block in `edge/nginx.conf`, mounted read-only
 Flow 2 in [`system/data-flows.md`](../../system/data-flows.md) shows the routing.
 
 - `location ~* "^/(internal|actuator)(/|;|$)"` returns 404: case-insensitive, and covers `;` path parameters
-  (`edge/nginx.conf:14`).
+  (`edge/nginx.conf:14`). A first segment made only of `;` parameters (`/;x/actuator`) passes it, and link-service
+  answers 404 (REQ-EDGE-05).
 - `location /` proxies everything else to upstream `link_service` with HTTP/1.1, an empty `Connection` header,
   `Host`, `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, and `proxy_redirect off` (`edge/nginx.conf:16-25`).
 - Upstream keepalive 64 connections, idle 50 s, below Tomcat's 60 s

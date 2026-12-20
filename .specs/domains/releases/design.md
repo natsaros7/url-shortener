@@ -24,7 +24,7 @@ Flows 3 (release) and 4 (load run) in [`system/data-flows.md`](../../system/data
   The observability profile adds Prometheus, Grafana, postgres-exporter and cAdvisor
   (`releases/compose.template.yml:57-138`).
 - **Smoke.** `scripts/smoke.sh` checks create, redirect, 404, alias 409 and the closed paths through the edge
-  (`scripts/smoke.sh:13-31`). `scripts/obs-check.sh` checks Prometheus targets, Grafana health and the four dashboard
+  (`scripts/smoke.sh:13-32`). `scripts/obs-check.sh` checks Prometheus targets, Grafana health and the four dashboard
   uids (`scripts/obs-check.sh:10-23`).
 - **Release.** On push to main, release-please keeps a release PR per component (only `services/link-service` today).
   Its merge tags `link-service-v<semver>`; the image job refuses an existing tag, then builds and pushes amd64 + arm64 to
