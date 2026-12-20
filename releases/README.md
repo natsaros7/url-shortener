@@ -70,5 +70,6 @@ Whether the cache moves the memory knee is open: it removes the JDBC work per re
 ## Validity notes and limits
 
 - The knee is taken from the Prometheus series, not from the `breakpoint` thresholds (they are cumulative over the run and fire late). Drops that start before the first failed request cannot be assigned to k6 or to the service from this data.
+- The stress row's p50, p95 and p99 for the 8,000 step are the maximum of k6's 5 s Prometheus flush gauges in that step, not whole-step percentiles. They are upper bounds for the step.
 - The k6 dashboard panels that average over `step` (stress) blend steps, and `avg` over `name` blends redirect and create series in all runs.
 - Exploratory runs (no CPU limits, metrics lost) are in the journal as text only; their numbers are not comparable.
