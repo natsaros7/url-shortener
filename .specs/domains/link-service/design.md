@@ -59,7 +59,7 @@ expires_at) and sequence `link_id_seq` from 238328 = 62^3, so the first generate
   (`services/link-service/src/main/java/org/poc/urlshortener/link/config/LinkProperties.java:9-26`).
 - Datasource from `SPRING_DATASOURCE_*` env, set by compose (`releases/compose.template.yml:24-29`).
 - Graceful shutdown; Tomcat MBean registry on for thread gauges; log pattern carries traceId/spanId (empty in v1: no
-  tracing dependency, `README.md:130-131`) (`services/link-service/src/main/resources/application.yml:8-36`).
+  tracing dependency, `README.md:133-134`) (`services/link-service/src/main/resources/application.yml:8-36`).
 - Container budget: 512 MiB, 2 CPUs, `MaxRAMPercentage=75` (`releases/compose.template.yml:29-31`). The v1 knee
   (about 12.7k req/s) was the 512 MiB limit (`releases/README.md:53-56`).
 

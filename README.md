@@ -40,7 +40,7 @@ Each stage is designed against what broke in the one before, then re-runs the sa
 
 | Stage | Theme | Built | What is measured | Result |
 |---|---|---|---|---|
-| v1 | Baseline | link-service only: create and redirect, Postgres, sequence IDs, nginx edge | Redirect req/s before p95 passes 50 ms, and the resource that saturates | Valid up to 8,000 req/s in the stress test, zero failed requests. Knee about 12.7k req/s from one valid run (p95 1.3 ms just before it), set by link-service's 512 MiB memory limit. Train `2026.12.1`, details in [`releases/README.md`](releases/README.md) |
+| v1 | Baseline | link-service only: create and redirect, Postgres, sequence IDs, nginx edge | Redirect req/s before p95 passes 50 ms, and the resource that saturates | Stress test on a local build (6 CPU VM): valid up to 8,000 req/s, zero failed requests. Breakpoint on train `2026.12.1` (10 CPU VM): knee about 12.7k req/s from one valid run (p95 1.3 ms just before it), set by link-service's 512 MiB memory limit. Details in [`releases/README.md`](releases/README.md) |
 | v2 | Cache | Redis cache-aside on redirect, TTL, negative caching of unknown codes | Hit ratio, p95 against v1, same 512 MiB budget | planned |
 | v3 | Read split (CQRS) | redirect-service with its own Redis read model, fed by `LinkCreated` through a transactional outbox and Kafka | p95 with link-service throttled; lag from create to redirectable | planned |
 | v4 | Analytics | `LinkClicked` events, batched consumer, exact counts under redelivery | Redirect p95 with analytics on; consumer lag; counts under forced redelivery | planned |
@@ -72,6 +72,9 @@ curl -i -H 'Content-Type: application/json' -d '{"url":"https://example.org/docs
 curl -i http://localhost:8080/docs-demo     # 302 with a Location header
 scripts/stack-down.sh
 ```
+
+`stack-down.sh` keeps the volumes, so a second run answers 409 for the `docs-demo` alias: pick another alias, or start
+empty with `docker compose -p url-shortener down -v`. Every train and `local` share that Postgres volume.
 
 `POST /api/links` takes `{url, alias?, expiresAt?}` and answers 201 `{code, shortUrl, expiresAt}`, 400 for invalid input
 or 409 for an alias that is taken. `GET /{code}` answers 302, 404 for an unknown code or 410 for an expired link.

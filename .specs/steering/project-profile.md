@@ -26,7 +26,7 @@ Phase log: 0 (orient) 2026-12-20 → 1 (scan) 2026-12-20 → 2 (domain map) 2026
 | Edge: nginx config only, no image or version of its own; 404 for `/internal` and `/actuator`; every other path proxied to link-service with keepalive | `edge/nginx.conf:2-25` | high | |
 | A train is a folder `releases/<YYYY.MM.N>/` with `train.env`, a compose copy and an edge copy; cut by script; one train so far (2026.12.1, milestone v1) | `scripts/cut-train.sh:8-15`, `releases/2026.12.1/train.env:1-5` | high | |
 | Compose stack: postgres, link-service, edge; observability profile adds prometheus, grafana, postgres-exporter, cadvisor; ports on 127.0.0.1; fixed CPU and memory limits | `releases/compose.template.yml:2-138` | high | |
-| Load suite: k6 scripts in `load/`, run by `scripts/load.sh` (macOS + Colima only), each run appends to the journal `docs/load/README.md` | `load/redirect.js:1`, `scripts/load.sh:2-4`, `README.md:142` | high | |
+| Load suite: k6 scripts in `load/`, run by `scripts/load.sh` (macOS + Colima only), each run appends to the journal `docs/load/README.md` | `load/redirect.js:1`, `scripts/load.sh:2-4`, `README.md:145` | high | |
 | Architecture rules: ArchUnit per service (domain framework-free, application without adapters, adapters isolated, no field injection, no System.out, no cycles, failOnEmptyShould) | `services/link-service/src/test/java/org/poc/urlshortener/link/ArchitectureTest.java:20-53`, `services/link-service/src/test/resources/archunit.properties:1` | high | |
 | Coverage floor: JaCoCo line 85% per module (unit + IT in one exec) | `pom.xml:153-172` | high | |
 | Architecture decisions: ADRs in `docs/adr/` (0001-0004, all Accepted 2026-12-03) | `docs/adr/0001-monorepo-with-release-trains.md:1-4` | high | Q3 confirms authority |
