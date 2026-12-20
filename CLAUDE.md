@@ -17,5 +17,5 @@ Needs the observability stack up. Each run appends an entry to `docs/load/README
 
 ```bash
 COMPOSE_PROFILES=observability scripts/stack-up.sh local
-scripts/load.sh load|stress|breakpoint|spike|soak    # K6_SCALE=0.1 for a quick harness check
+scripts/load.sh load|stress|breakpoint|spike|soak    # K6_SCALE=0.1 for a quick harness check, K6_CPUS=n for more k6 CPUs
 ```

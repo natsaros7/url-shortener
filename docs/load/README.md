@@ -2,6 +2,7 @@
 
 Append-only record of every load run, newest last. Written by `scripts/load.sh`; screenshots are in `img/`
 (Grafana kiosk, 1920 px wide). Each run has a testid `<test>-<UTC timestamp>`, the tag on all its k6 metrics.
+Screenshot time axes show the capturing machine's local time (UTC+2 for the 2026-12-03 runs); entry times are UTC.
 
 ## How to reproduce
 
@@ -9,11 +10,12 @@ Append-only record of every load run, newest last. Written by `scripts/load.sh`;
 COMPOSE_PROFILES=observability scripts/stack-up.sh local   # stack + Prometheus + Grafana
 scripts/load.sh breakpoint                                 # or load | stress | spike | soak
 K6_SCALE=0.1 scripts/load.sh stress                        # shorter run for a harness check
+K6_CPUS=4 scripts/load.sh breakpoint                       # more CPUs for k6 (the v1 milestone runs: 4, in a 10 CPU VM)
 ```
 
 `load.sh` needs the stack up and does not start or stop it. Restart the stack between full runs
 (`scripts/stack-down.sh` keeps volumes, so Prometheus data survives).
-k6 (pinned image, `--cpus 2 --memory 2g`) shares the Colima VM with the stack; fixed CPU limits are in `releases/compose.template.yml`.
+k6 (pinned image, `--cpus ${K6_CPUS:-2} --memory 2g`) shares the Colima VM with the stack; fixed CPU limits are in `releases/compose.template.yml`.
 
 ## Validity rules
 
