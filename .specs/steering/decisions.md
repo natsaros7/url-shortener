@@ -39,3 +39,10 @@ defined. With `"decisions": {"backlinks": true}` in `.specs/spec-kit.json` (or `
 | D-V2-3 | Redis gets 1 CPU / 128 MiB (maxmemory 64 MB, allkeys-lru, no persistence) and no exporter; stack sum 1,216 MiB | Maintainer, 2026-12-21; hit ratio from link-service, Redis CPU and memory from cAdvisor | REQ-CACHE-09 | | |
 | D-V2-4 | The load workload is unchanged for v2; negative caching is proven by tests and the README states the near-1 hit ratio as a limit | Maintainer, 2026-12-21; like-for-like before and after | REQ-CACHE-14 | | |
 | D-V2-5 | The maintainer's session runs the load runs on the Mac; every file change goes through the factory | Maintainer, 2026-12-21; the factory has no k6 and no `colima ssh` | REQ-CACHE-12, REQ-CACHE-13, REQ-CACHE-14 | | |
+
+## 2026-12-21: Factory first run
+
+| ID | Decision | Why | Where it lands | Checked by | Supersedes |
+|---|---|---|---|---|---|
+| D-FACTORY-1 | Gate rows source `scripts/gate-env.sh`, which on macOS pins the JDK named in `.sdkmanrc` and the `factory` Colima socket (failing the row when either is missing) and elsewhere pins nothing, and sets the Testcontainers socket only when unset; the same rows run on the Mac and in the factory's gate container, and G3 keeps its own exit status | Specter's gate container has no Mac paths (specter#728). `${VAR:-default}` was rejected: the host shell has JAVA_HOME on Java 17 and an interactive DOCKER_HOST on the stopped `default` profile (measured 2026-12-20). Maintainer's approval is the merge of the first-run prep PR | `steering/spec-rules.md` §7 | S1, G1, G3 | D-SETUP-4 |
+| D-FACTORY-2 | G4 is listed under "Disabled gates" in spec-rules §7, so `gates.py` and the factory skip it; it goes back into the table when specter#735 lets the gate container run the observability profile, and gate-review still runs it on the Mac from `CLAUDE.md` `## Gates`, which is unpinned (use the command in the §7 Disabled gates list, which sources `scripts/gate-env.sh`) | The factory's gate container can't run the observability profile yet (specter#735). Maintainer's approval is the merge of the first-run prep PR | `steering/spec-rules.md` §7 | | |

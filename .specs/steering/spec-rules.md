@@ -55,15 +55,22 @@ Pull the main branch before asserting code facts. Cite `path:line`. Never assume
    | # | Gate | Command |
    |---|---|---|
    | S1 | Spec lint | `python3 .specs/kit/scripts/spec_lint.py --cites` |
-   | G1 | Build + unit + IT + ArchUnit + coverage | `JAVA_HOME="$HOME/.sdkman/candidates/java/25.0.4-tem" DOCKER_HOST="unix://$HOME/.colima/factory/docker.sock" TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock TZ=UTC ./mvnw -B -ntp clean verify` |
-   | G3 | Stack smoke | `nc -z 127.0.0.1 8080 && { echo "port 8080 busy: another stack is up, nothing started" >&2; exit 1; }; EDGE_CONF= OBS_DIR= DOCKER_HOST="unix://$HOME/.colima/factory/docker.sock" scripts/stack-up.sh local && scripts/smoke.sh; rc=$?; DOCKER_HOST="unix://$HOME/.colima/factory/docker.sock" scripts/stack-down.sh; exit $rc` |
-   | G4 | Observability profile | `nc -z 127.0.0.1 8080 && { echo "port 8080 busy: another stack is up, nothing started" >&2; exit 1; }; EDGE_CONF= OBS_DIR= DOCKER_HOST="unix://$HOME/.colima/factory/docker.sock" COMPOSE_PROFILES=observability scripts/stack-up.sh local && scripts/obs-check.sh; rc=$?; DOCKER_HOST="unix://$HOME/.colima/factory/docker.sock" scripts/stack-down.sh; exit $rc` |
+   | G1 | Build + unit + IT + ArchUnit + coverage | `. scripts/gate-env.sh && TZ=UTC ./mvnw -B -ntp clean verify` |
+   | G3 | Stack smoke | `nc -z 127.0.0.1 8080 && { echo "port 8080 busy: another stack is up, nothing started" >&2; exit 1; }; . scripts/gate-env.sh \|\| exit 1; EDGE_CONF= OBS_DIR= scripts/stack-up.sh local && scripts/smoke.sh; rc=$?; scripts/stack-down.sh; exit $rc` |
 
-   <!-- shortcut: G3 and G4 run one at a time per Docker host (shared compose project name, `:local` tag, port 8080 and `pgdata` volume; the `nc` pre-check only catches a busy port), upgrade when parallel factory builders run stack gates on one VM -->
-   Numbering follows `CLAUDE.md` `## Gates`; G2 (`buf lint` + `buf breaking`) arrives with v3. These rows set the
-   factory Colima profile, JDK 25 and the Testcontainers socket explicitly instead of relying on the shell (G3 and G4 also
-   clear `EDGE_CONF` and `OBS_DIR`, which the compose template reads, `releases/compose.template.yml:49,68`), and keep
-   the gate's exit status (`rc=$?; ...; exit $rc`), as `CLAUDE.md:11-12` now does (Drift D7, resolved 2026-12-20).
+   <!-- shortcut: G3 (and G4) run one at a time per Docker host (shared compose project name, `:local` tag, port 8080 and `pgdata` volume; the `nc` pre-check only catches a busy port), upgrade when parallel factory builders run stack gates on one VM -->
+   Numbering follows `CLAUDE.md` `## Gates`; G2 (`buf lint` + `buf breaking`) arrives with v3. The same rows run on the
+   Mac and in the factory's gate container: they source `scripts/gate-env.sh`, which on macOS pins the JDK from `.sdkmanrc` and the
+   `factory` Colima socket (failing the row when either is missing) and elsewhere pins nothing, so the container's own
+   values stay; it sets the Testcontainers socket only when unset
+   (Decision: D-FACTORY-1). G3 also clears `EDGE_CONF` and `OBS_DIR`, which the compose template reads
+   (`releases/compose.template.yml:49,68`), and keeps the gate's exit status (`rc=$?; ...; exit $rc`), as
+   `CLAUDE.md:11-12` now does (Drift D7, resolved 2026-12-20).
+
+   **Disabled gates** (not run by `gates.py`; each names what re-enables it):
+   - G4 Observability profile: `nc -z 127.0.0.1 8080 && { echo "port 8080 busy: another stack is up, nothing started" >&2; exit 1; }; . scripts/gate-env.sh || exit 1; EDGE_CONF= OBS_DIR= COMPOSE_PROFILES=observability scripts/stack-up.sh local && scripts/obs-check.sh; rc=$?; scripts/stack-down.sh; exit $rc`. Disabled 2026-12-21 until specter#735 lets the factory's gate container
+     run the observability profile; move it back into the table above then. On the Mac it still runs from `CLAUDE.md`
+     `## Gates` (gate-review).
 
    <!-- Optional `| Runs on |` column: backticked globs per row (`src/*` `pom.xml`). `gates.py --scope REF` then runs a row
         only when a path changed since REF matches one of its globs; an empty cell runs the row always. A path no glob
