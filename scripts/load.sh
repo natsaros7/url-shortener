@@ -7,6 +7,9 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 TEST=${1:?usage: load.sh load|stress|breakpoint|spike|soak}
 case $TEST in load|stress|breakpoint|spike|soak) ;; *) echo "unknown test $TEST" >&2; exit 2 ;; esac
 K6_IMAGE=${K6_IMAGE:-grafana/k6:2.4.0}
+K6_CPUS=${K6_CPUS:-2}
+# --cpus 0 would mean no limit, so a k6 limit must be above zero.
+[[ $K6_CPUS =~ ^([1-9][0-9]*(\.[0-9]+)?|0\.[0-9]*[1-9][0-9]*)$ ]] || { echo "K6_CPUS must be a number above 0, got: $K6_CPUS" >&2; exit 2; }
 PROM=${PROM:-http://localhost:9090}
 GRAFANA=${GRAFANA:-http://localhost:3000}
 JOURNAL=${JOURNAL:-$ROOT/docs/load/README.md}
@@ -37,13 +40,15 @@ fi
 
 RC0=$(docker inspect -f '{{.RestartCount}}' url-shortener-link-service-1 2>/dev/null || echo n/a)
 START=$(date +%s)
-echo "== $TESTID (k6 $K6_IMAGE, 2 cpu, 2 GiB)"
+echo "== $TESTID (k6 $K6_IMAGE, $K6_CPUS cpu, 2 GiB)"
 K6_RC=0
-docker run --rm --name "k6-$TESTID" --cpus "${K6_CPUS:-2}" --memory 2g -e GOMEMLIMIT=1500MiB --network url-shortener_default \
+docker run --rm --name "k6-$TESTID" --cpus "$K6_CPUS" --memory 2g -e GOMEMLIMIT=1500MiB --network url-shortener_default \
   -v "$ROOT/load:/load:ro" -v "$RESULTS:/results" \
   -e BASE_URL=http://edge:80 -e TEST="$TEST" -e K6_SCALE="${K6_SCALE:-1}" -e TARGET_RPS="${TARGET_RPS:-500}" \
   "${PROM_ENV[@]}" "$K6_IMAGE" run --quiet "${PROM_ARGS[@]}" --tag "testid=$TESTID" \
   --summary-export "/results/$TESTID.json" /load/redirect.js || K6_RC=$?
+# 125 is docker run itself failing (bad flag, more CPUs than the VM): k6 never ran, so no journal entry.
+(( K6_RC == 125 )) && { echo "docker run failed before k6 started (exit 125); nothing journaled" >&2; exit 1; }
 END=$(date +%s)
 RC1=$(docker inspect -f '{{.RestartCount}}' url-shortener-link-service-1 2>/dev/null || echo n/a)
 OOM=$(docker inspect -f '{{.State.OOMKilled}}' url-shortener-link-service-1 2>/dev/null || echo n/a)
@@ -146,7 +151,7 @@ cat <<EOF
 
 - **Date (UTC):** $(date -u -r "$START" '+%Y-%m-%d %H:%M:%S') to $(date -u -r "$END" '+%H:%M:%S'); train: local @ $(git -C "$ROOT" rev-parse --short HEAD)$([[ -n $(git -C "$ROOT" status --porcelain -- . ':!docs/load') ]] && echo -dirty)${EDGE_CONF:+ (EDGE_CONF=${EDGE_CONF#"$ROOT"/})}; test: \`$TEST\`${K6_SCALE:+ (K6_SCALE=$K6_SCALE)}
 - **Verdict:** $VERDICT
-- **Limits:** ${LIMITS}k6 ${K6_CPUS:-2} cpu / 2 GiB; Colima $COLIMA; images: $IMAGES
+- **Limits:** ${LIMITS}k6 $K6_CPUS cpu / 2 GiB; Colima $COLIMA; images: $IMAGES
 - **k6 summary:** achieved $(num "$ACH") req/s (whole run), p50 $(num "$P50") ms, p95 $(num "$P95") ms, p99 $(num "$P99") ms, errors $(awk -v e="$ERR" 'BEGIN{printf "%.2f", e*100}')%, dropped iterations $DROP, k6 exit code $K6_RC
 - **Min Colima VM idle before the knee:** ${MIN_IDLE}%; **dropped before the knee:** $(num "$DROPPED_PRE")
 EOF
