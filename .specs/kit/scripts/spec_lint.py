@@ -44,6 +44,7 @@ History: a feature whose Status is Done or Dropped reports its structural FAILs 
 FAIL (exit 1): a feature is missing requirements/design/tasks.md; a feature folder name is not kebab-case;
       a feature defines no [REQ-..]; a defined REQ is absent from design.md or tasks.md; a REQ is
       referenced but defined neither in the feature nor in domains/*/requirements.md; a relative markdown link under .specs/ points to nothing.
+      Once setup is complete: a Gates table in steering/spec-rules.md that gates.py would refuse (an unescaped | in a command).
       Opt-in, with file:line: when the decisions log (decisions.file, default steering/decisions.md) holds at least one
       decision row and decisions.enabled is not false, a cited D-<id> (standalone, with a digit)
       has no row, or a row's "Where it lands" names an undefined REQ (rows a later row supersedes are skipped); with
@@ -486,12 +487,8 @@ def landings(specs, config, req_defs, rows):
         if d in superseded:
             continue
         for g in [x.strip() for x in (checked or "").split(",") if x.strip()]:
-            if gate_ids is None:  # a label is "#", "Gate" or "# Gate"; no table or a bad one (gates.py reports it) leaves none
-                try:
-                    rules = specs / "steering" / "spec-rules.md"
-                    gate_ids = {w for l, _ in (gates.gate_rows(rules.read_text()) or ()) for w in (l, l.split(" ", 1)[0], l.split(" ", 1)[-1])} if rules.is_file() else set()
-                except ValueError:
-                    gate_ids = set()
+            if gate_ids is None:  # a label is "#", "Gate" or "# Gate"; no table or a bad one (lint_all FAILs it) leaves none
+                gate_ids = {w for l, _ in gates.table(specs)[0] for w in (l, l.split(" ", 1)[0], l.split(" ", 1)[-1])}
             if g not in gate_ids:
                 fails.append(dec["file"] + ":" + str(no) + ": " + d + " is checked by " + g + ", which is no row of the Gates table in steering/spec-rules.md")
         for r in dict.fromkeys(req.findall(lands)):
@@ -669,7 +666,7 @@ def lint_all(specs, names=(), members_root=None):
     platform = (registry(specs)[0], dict(members(specs, config, members_root))) if config["layer"] == "platform" else None
     warnings = []
     profile = specs / "steering" / "project-profile.md"
-    if not profile.exists() or "status: setup-incomplete" in profile.read_text():
+    if (incomplete := not profile.exists() or "status: setup-incomplete" in profile.read_text()):
         warnings.append("WARN setup incomplete: run .specs/kit/playbooks/setup.md")
     features, commits, tracker = [], None, None
     if config["tracker_pattern"]:
@@ -710,6 +707,8 @@ def lint_all(specs, names=(), members_root=None):
         features.append({"name": feature.name, "ok": not fails, "fails": fails, "warns": warns})
     links = broken_links(specs)
     ref_fails, ref_warns = refs(specs, config, req_defs, member_ids)
+    if not incomplete and (bad := gates.table(specs)[1]):  # FAIL here, at S1, what gates.py would refuse at gate time (#747)
+        ref_fails.append("steering/spec-rules.md: " + bad)
     warnings += ["WARN " + w for w in ref_warns]
     if config["layer"] == "platform":
         ref_fails += registry(specs)[1] + member_fails

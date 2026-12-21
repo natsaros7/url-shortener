@@ -41,7 +41,7 @@ Code covers part of this playbook. `orchestrator/organize.py` (in the specter re
 retro numbers posted as one comment. Story start and story end are the operations seat's, in code too: a floor preflight on
 every call, a card or spec naming only guarded paths refused before any spend, and at story end the ended runs cleaned up and
 one digest comment posted (on `organize.status_issue` when set, else on the card); routed halts as before. It stops there: the session acting in the seat runs the final review and marks the PR ready, and the
-maintainer merges it. `tests/live/dogfood/line.py` (also in the specter repo, not installed)
+maintainer merges it. `tests/live/factory/line.py` (also in the specter repo, not installed)
 is the driver; the session or the maintainer starts it at each wait point (the pick, the spec merge, a cleared hold).
 
 Still by hand, by the session acting in the seat, who logs every step-in on the epic: steps 1 and 2 (the order and the waves

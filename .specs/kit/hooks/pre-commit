@@ -1,4 +1,7 @@
 #!/bin/sh
 # specter: spec-sync gate on staged files. Mode in .specs/spec-kit.json ("spec_sync").
-root=$(git rev-parse --show-toplevel)
+root=$(git rev-parse --show-toplevel) || exit 1
+# Every worktree and branch shares .git/hooks: a checkout without the kit (an older branch, a worktree cut before
+# the install) has nothing to check.
+[ -f "$root/.specs/kit/scripts/spec_sync_check.py" ] || exit 0
 exec python3 "$root/.specs/kit/scripts/spec_sync_check.py"
