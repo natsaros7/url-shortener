@@ -1,8 +1,8 @@
 # v2-redis-cache Stage v2: Redis cache-aside on redirect — Requirements
 
-Status: Proposed
+Status: In progress
 
-Tracker: none. Branch `spec/v2-cache` (spec); story branches `feat/v2-cache/task-<n>` into `feat/v2-cache/integration`. Size L.
+Tracker: #22. Spec merged in #21; the factory's task branches `orch/v2-redis-cache/task-<n>` go into `orch/v2-redis-cache/integration`. Size L.
 
 ## Why
 
