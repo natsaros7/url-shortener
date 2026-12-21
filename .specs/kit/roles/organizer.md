@@ -1,6 +1,6 @@
 # Role: Organizer
 
-Seat today: `orchestrator/organize.py` (in the specter repo, not installed) carries one picked card at a time to a story PR, driven by `tests/live/dogfood/line.py` (also in the specter repo, not installed).
+Seat today: `orchestrator/organize.py` (in the specter repo, not installed) carries one picked card at a time to a story PR, driven by `tests/live/factory/line.py` (also in the specter repo, not installed).
 The steps it does not run yet (waves, retros, gate inspection, the scoreboard) stay with the session acting in this seat,
 which follows this card and logs every step-in.
 

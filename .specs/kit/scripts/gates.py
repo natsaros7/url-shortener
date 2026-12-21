@@ -121,6 +121,14 @@ def gate_rows(text, globs=False):
     return rows or None
 
 
+def table(specs):
+    """steering/spec-rules.md's Gates rows ([] without a table) and why this script would refuse them (None if it would not)."""
+    rules = Path(specs) / "steering" / "spec-rules.md"
+    try:
+        return (gate_rows(rules.read_text()) or [] if rules.is_file() else []), None
+    except ValueError as e:
+        return [], str(e) + "; write a | inside a command as \\|"
+
 def tree(root):
     """git status plus the diff against HEAD: what a run must leave as it found.
     shortcut: an untracked file's content is not compared, only its name; add it if a gate edits untracked files."""

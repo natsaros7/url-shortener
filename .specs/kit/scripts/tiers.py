@@ -105,7 +105,7 @@ EMPTY = ("-", "—", "–", "?", "tbd", "todo", "n/a", "na", "none", "pending") 
 # shortcut: kept by hand; selftest 13b fails when install.AGENTS gains a skills folder not covered, add it here then;
 # new agent-instruction file conventions outside install.AGENTS (rules files, MCP config) are added here too.
 # AGENTS*.md and CLAUDE*.md take AGENTS.override.md (Codex) and CLAUDE.local.md (Claude Code) at any depth.
-GUARDED = [".specs/steering/*", ".specs/spec-kit.json", ".specs/kit/*", ".specs/README.md", "AGENTS*.md", "CLAUDE*.md",
+GUARDED = [".specs/steering/*", ".specs/spec-kit.json", ".specs/kit", ".specs/kit/*", ".specs/README.md", "AGENTS*.md", "CLAUDE*.md",
            "GEMINI*.md", "*/AGENTS*.md", "*/CLAUDE*.md", "*/GEMINI*.md", ".github/copilot-instructions.md",
            ".github/instructions/*", ".github/prompts/*", ".github/agents/*", ".github/skills/*", "*/.github/*instructions*",
            ".claude/*", "*/.claude/*", ".codex/*", ".cursor/*", "*/.cursor/*", ".gemini/*", ".agents/*", ".agent/*",
