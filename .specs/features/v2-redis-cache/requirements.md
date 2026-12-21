@@ -49,20 +49,12 @@ before/after numbers on the same VM, so that the v2 row shows what the cache bou
 ## Decision — blocks implementation
 
 Nine questions, each with options and a recommendation, are in [`design.md`](design.md) `## Decisions`
-(Q1 to Q9). Q2 to Q9 are decided (2026-12-21, option a each); ADR required (Q7, task 1). Q1 a is accepted for now;
-task 6 confirms it after the soak and the memory attribution.
+(Q1 to Q9). Q2 to Q9 are decided (2026-12-21, option a each), recorded in ADR 0005 (`docs/adr/0005-link-service-redis-cache-outside-transaction.md`)
+and rows D-V2-1 to D-V2-5. Q1 a is accepted for now; task 6 confirms it after the soak and the memory attribution.
 
 | Decision | Options | Code effect of the recommendation |
 |---|---|---|
 | Q1 memory budget | a. keep 512 MiB and the JVM flags · b. keep 512 MiB, tune JVM flags on both sides · c. reopen (1 GiB) | none: compose link-service limits stay |
-| Q2 load VM | a. `factory`, v1 re-measured there · b. `default` resized to 10/14 · c. `factory`, compare with old v1 numbers | `COLIMA_PROFILE=factory` on every run; v1 rows re-measured |
-| Q3 Redis failure | a. fail open to Postgres · b. fail the redirect · c. fail open with a circuit breaker | try/catch in the adapter; Redis not in readiness |
-| Q4 cache shape | a. out-port + `adapter/out/cache` on Lettuce · b. Spring Cache `@Cacheable` · c. port + another client | new port, adapter, ArchUnit rule |
-| Q5 TTLs | a. min(1 h, expiresAt − now), negative 5 s · b. same, negative 60 s + evict on create · c. no negative cache | two config keys, TTL computed in the use case |
-| Q6 Redis budget | a. 1 CPU / 128 MiB, no exporter · b. same + redis_exporter · c. 0.5 CPU / 64 MiB | one compose service |
-| Q7 ADR | a. ADR 0005 · b. decisions.md rows only | `docs/adr/0005-*.md` |
-| Q8 workload | a. unchanged · b. opt-in unknown-code share · c. new default workload | none in `load/` |
-| Q9 load runs | a. on the Mac against the Q2 VM, file changes via the factory · b. wait for the factory | none |
 
 ## Requirements
 

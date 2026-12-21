@@ -17,7 +17,7 @@ Work autonomously, one task of `tasks.md` at a time; stop and ask the maintainer
 - [REQ-CACHE-01] to [REQ-CACHE-15] in `requirements.md`; each task names the ones it serves.
 
 ### Steps
-1. DECISION: wait until ADR 0005 exists (task 1); Q2 to Q9 are decided in `design.md`.
+1. ADR 0005 exists (task 1 done, `docs/adr/0005-link-service-redis-cache-outside-transaction.md`); Q2 to Q9 are decided in `design.md`.
 2. Tasks 2 and 3 (`stack.yml` CI workflow, `load.sh` profile knob).
 3. Tasks 4 and 5 are load runs: per Q9 a the maintainer's session runs them, you never run load. For task 5 you write
    only `load/nmt.compose.yml`; for task 4 you write nothing.
