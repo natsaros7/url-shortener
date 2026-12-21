@@ -3,8 +3,8 @@ Implement v2-redis-cache: Redis cache-aside on link-service's redirect, measured
 Work autonomously, one task of `tasks.md` at a time; stop and ask the maintainer only at the items marked DECISION.
 
 ### Context
-- Repo `url-shortener` (public), base `main`. Story branch `feat/v2-cache/integration`; one PR per task from
-  `feat/v2-cache/task-<n>`.
+- Repo `url-shortener` (public), base `main`. Story branch `orch/v2-redis-cache/integration`; one PR per task from
+  `orch/v2-redis-cache/task-<n>`.
 - Problem (verified 2026-12-20, `47cd089`): `LinkService#resolve` is `@Transactional(readOnly = true)`, so each redirect
   borrows a Hikari connection and runs one Postgres transaction (12,839 commits/s at the 12,742 req/s v1 knee,
   `docs/load/README.md#breakpoint-20261203-143417`). No cache exists. `scripts/load.sh` cannot sample a non-default
@@ -22,7 +22,7 @@ Work autonomously, one task of `tasks.md` at a time; stop and ask the maintainer
 3. Tasks 4 and 5 are load runs: per Q9 a the maintainer's session runs them, you never run load. For task 5 you write
    only `load/nmt.compose.yml`; for task 4 you write nothing.
 4. DECISION: task 6, Q1 (memory budget), after the soak and NMT findings. Only tasks 8 and 15 wait for it.
-5. Tasks 7 and 9 may run in parallel with tasks 4 to 6. Then 8, 10, 11 in order: compose (after Q1), expiry tests, evidence.
+5. Tasks 7 (`after: 1`) and 9 (`after: 7`) may run in parallel with tasks 2 to 6. Then 8, 10, 11 in order: compose (after Q1), expiry tests, evidence.
    Copy the patterns in place: `JdbcLinkRepository` for an out-adapter, `LinkProperties` for a validated
    `@ConfigurationProperties` record, `TestcontainersConfiguration` for a `@ServiceConnection` bean.
 6. Tasks 12 to 14 (task 15 is the maintainer's measurement): gates, spec sync (`.specs/kit/playbooks/sync.md`), story PR, milestone measurement.
@@ -40,7 +40,7 @@ Work autonomously, one task of `tasks.md` at a time; stop and ask the maintainer
 ### Verification (everything must pass before the PR)
 - `python3 .specs/kit/scripts/gates.py` (S1, G1, G3, G4 from `.specs/steering/spec-rules.md` §7).
 - Task 10 also: G1 once with `TZ=Europe/Athens`.
-- Measurement tasks (maintainer's session): the journal verdict is `valid`, at most 3 attempts per test, then a DECISION.
+- Measurement tasks (maintainer's session): the journal verdict is `valid`, at most 3 attempts per test, then an open question for the maintainer.
 
 ### Deliverables
 - One PR per task into the integration branch, then the story PR with `### Behaviour`, `### Where to look`,
