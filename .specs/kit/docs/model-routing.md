@@ -40,7 +40,8 @@ The roles are generic briefs in `.specs/kit/roles/`. When the installer sees Cla
 sub-agents in `.claude/agents/`, each pinned in its frontmatter: `planner` (deep), `builder` (light), `inspector`
 (standard, read-only on code). The main session plans; `builder` implements one task; `inspector` reviews the diff;
 `planner` takes the deep fix round and trust-layer reviews. `builder` and `inspector` replace the retired aliases
-`generator` and `reviewer` (alias). The shipped orchestrator configs run the Inspector on deep for every task until #370.
+`generator` and `reviewer` (alias). The shipped orchestrator configs run the Inspector on standard; a review whose label asks for deep
+runs the Inspector's command on the Planner's model.
 
 ## Other agents
 

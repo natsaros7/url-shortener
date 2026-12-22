@@ -6,19 +6,34 @@ do for you. After an upgrade it prints the blocks for the versions between yours
 this file.
 
 Newest first, one `## <version>` block per release since 0.4.1 (a release that changes nothing for a project says so).
-Two line forms are machine-read; everything else is prose:
+Three line forms are machine-read; everything else is prose:
 
-- `- action:` something you do, once.
+- `- action:` something you do, once. From 0.15.0 on a release has none: the installer does it, or the old path keeps
+  working.
 - ``- key: `name` = `<JSON default>` `` a `spec-kit.json` key you may add. A missing key already acts as this default,
   so adding it is optional.
+- `- stub: <kit path> -> <kit path>[#<heading>]`, under Stubs: a file a release removed or moved stays at its old path as
+  a stub that points at its replacement, for good, so your links, citations and gate rows into the kit keep working.
+  Paths are relative to the kit (`.specs/kit/` in a project).
+
+## Stubs
+
+- stub: docs/pipeline.md -> docs/review-loop.md#The stages of a change
+- stub: scripts/org_check.py -> docs/upgrading.md#0.15.0
 
 ## 0.15.0
 
 `gates.py --scope REF` runs only the Gates rows a change since REF can affect, read from an optional `Runs on` column of
 backticked globs (see the template's `spec-rules.md`); a table without it runs every row, and nothing changes until a caller passes `--scope`.
 
+`.specs/kit/docs/pipeline.md` is now a stub that points at `review-loop.md`, section "The stages of a change", so a link
+of yours to it keeps working. `.specs/kit/scripts/org_check.py` is a stub that prints a line and exits 0: the org check
+is specter's own and moved to specter's `tests/org_check.py` (not installed), which amends v255's "The kit ships only
+what users can use" for that one path. `.specs/.gitignore` gains `__pycache__/`, so a kit script run leaves the tree
+clean. `.specs/kit/CONTRACT` (2) names the surface the factory drives; it runs on contract 1 (0.14.0) and 2, and stops at
+preflight on any other with the command that upgrades the kit.
+
 - key: `cite_docs` = `[]`: docs outside `.specs/` (fnmatch globs on root-relative paths) whose citations `spec_lint --cites` checks; a line citation there FAILs.
-- action: the upgrade removes `.specs/kit/docs/pipeline.md`; point any link of yours to it at `.specs/kit/docs/review-loop.md`, section "The stages of a change".
 
 ## 0.14.0
 
