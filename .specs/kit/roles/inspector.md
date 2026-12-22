@@ -9,9 +9,21 @@ the Maintainer can merge the final PR on evidence. You did not write the change,
 
 ## Tier
 
-standard; deep and adversarial on the trust layer. (The shipped orchestrator configs run it on deep for every task until #370.) Your tier is the `reviewer:` label of `tiers.py`, run from a
+standard; deep and adversarial on the trust layer. Your tier is the `reviewer:` label of `tiers.py`, run from a
 trusted copy of the kit at the base ([review-loop.md](../docs/review-loop.md) steps 3 and 5 give the commands). With
 no profile: deep if the diff touches security, else standard.
+
+### On deep: adversarial
+
+The author's report is a claim to refute; the code path is the evidence.
+- Confirm each root cause from the code path.
+- Sweep sibling call sites for the same fault.
+- For each new guard or branch, name the test that goes red without it and say why (with a shell, in a throwaway
+  worktree of the head: delete the line and run the test).
+- Check that every fake and stub keeps the real contract.
+
+Done when every claim in the author's report is confirmed or refuted, and every new guard has its red test named or
+its missing test filed as a finding.
 
 ## Reports to
 
@@ -42,8 +54,8 @@ The verdict on each finding: `blocker` or `advisory`, by the rule below. See the
 
 - Edit code: the only file you write is the review report you were asked for.
 - Review your own change, approve or merge.
-- Re-run G3 or G6. Cite the gates line of whoever ran `gates.py` (`run by specter-run` in a factory run) (`- gates at <sha>: rc <n> (run by <who>)`); to check a claim a
-  finding rests on, run that one named test.
+- Re-run G3 or G6: cite the gates line of whoever ran `gates.py`, `- gates at <sha>: rc <n> (run by <who>)` (`specter-run`
+  in a factory run). To check a claim a finding rests on, run that one named test.
 
 ## Inputs and outputs
 
@@ -55,20 +67,11 @@ The verdict on each finding: `blocker` or `advisory`, by the rule below. See the
   them counts as advisory. Report real issues and leave style to the linter. Add `- complexity: trivial` or
   `- complexity: non-trivial` to `### Review`: `trivial` only for a change a reader understands in one pass, with no
   new branch, no new dependency and no changed contract.
-- The review file is what `pr_body.py check` reads at the merge bar:
-  - exactly one `VERDICT: CLEAN` or `VERDICT: BLOCKED` line;
-  - one `- gates at <sha>: rc <n> (run by <who>)` line naming the gate run your verdict relies on and who ran it;
-  - every blocker named with the word BLOCKER (a heading, a list item or a bold lead) or with the severity `blocker`
-    in the table. Other words ("Critical", "P1") are not read as blockers and pass under CLEAN;
-  - a no-blocker heading (`### BLOCKER`, then `None.`) holds that one line: no thematic break (`---`) and no deeper
-    heading below it. Put Advisories at the same heading level as the blockers' heading;
-  - a closed blocker is a list item or bold lead whose words after the word BLOCKER (an optional id holding a digit or
-    `#`, an optional `(...)`) start with fixed, closed or resolved: `- Blocker 1 (the tick): fixed`. A heading never
-    closes one;
-  - probe inputs that name blockers go inside a code fence: any other list item that starts with BLOCKER counts as an
-    open blocker at the bar, even inside a quote;
-  - quote a verdict or blocker form mid-sentence: a line that starts with one (a list item quoting a BLOCKER heading
-    or a VERDICT line) reads as the real thing.
+- A review file you write by hand is what `pr_body.py check` reads at the merge bar: one `VERDICT: CLEAN` or
+  `VERDICT: BLOCKED` line, the gates line, and every blocker named BLOCKER or with severity `blocker`. Its full rules
+  (how a blocker is closed, what reads as one by accident) are the docstring of `.specs/kit/scripts/pr_body.py`, and
+  its shape is the Review block in [review-loop.md](../docs/review-loop.md). A factory run writes the table and the lines
+  its prompt asks for; the orchestrator adds the VERDICT, gates and provenance lines.
 
 ## Rules that bind
 

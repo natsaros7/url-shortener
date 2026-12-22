@@ -2,3 +2,5 @@
 report.html
 # specter
 kit.bak-*/
+# specter
+__pycache__/
