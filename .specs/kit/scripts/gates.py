@@ -7,7 +7,7 @@ Usage: python3 .specs/kit/scripts/gates.py [--specs DIR] [--file PATH] [--head S
 --head SHA --base REF gates an exact commit, never the working tree. The caller fetches REF first (no network call
         here). Both must resolve to commits, and --head needs --base: else exit 2, nothing run. `git merge-tree
         --write-tree REF SHA` runs first: a conflict prints `gates: <sha> conflicts with <REF>: rebase first. Nothing
-        run` and exits 2. Otherwise a detached worktree of SHA is added under $TMPDIR (`gates-<sha7>-*`), the table at
+        run` and exits 2. Otherwise a detached worktree of SHA is added under `<git common dir>/specter/heads/` (`gates-<sha7>-*`), the table at
         DIR and PATH's place in that copy (the head's own table) runs there with the copy as root, and the copy is
         removed and `git worktree prune` run on every exit: green, red, an exception, SIGTERM or Ctrl-C (not SIGKILL).
 TERM, Ctrl-C or HUP (either mode) sends TERM to every running row's process tree; gates.py exits 128+N once the
@@ -25,6 +25,9 @@ Exit 0: all green; stdout gets a `### Gates` block: one line per gate (`pass (<l
         `started at: <sha>[+dirty]`, taken before the first row, then `commit: <sha>[+dirty]`, taken after the gates ran
         (`none` outside git), then `verdict: ready (N passed)`.
         ready.py refuses a block whose gates changed the tree: the commit is not what they checked. Stdin is closed.
+        With GATES_PASS_OUTPUT set (the factory's gate container sets it), each row's output, cut to its last PASS_MAX
+        characters and indented two spaces, goes to stderr under `== <label>: output ==` before the block: the record of what
+        a green run ran (#770).
 Exit 1: a gate failed; gates not yet started don't run. stdout gets the same block with `FAIL (exit N)` and `not run` rows and
         `verdict: not ready (F failed, R not run)`; the failing output and `GATE FAILED: <gate> (exit N)` go to stderr.
 Opt-in parallel lanes: `"gates_parallel": ["G3", "G6"]` in <specs>/spec-kit.json (ids = the first word of the gate's label)
@@ -61,6 +64,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+PASS_MAX = 200_000  # a passing row's output kept under GATES_PASS_OUTPUT: a build's test counts, never the 10 MB gate cap
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__: the kit folder is a trust path, so a .pyc there trips the trust check
 
 
@@ -352,7 +356,12 @@ def main(argv):
         return refuse("--head needs the project (the folder holding --specs) and --file inside " + str(top))
     copy = None
     try:
-        copy = Path(tempfile.mkdtemp(prefix="gates-" + sha[:7] + "-")).resolve()
+        common = git(top, "rev-parse", "--path-format=absolute", "--git-common-dir")
+        if common.returncode:
+            return refuse("git rev-parse --git-common-dir failed: " + common.stderr.strip())
+        heads = Path(common.stdout.strip()) / "specter" / "heads"  # beside the clone: a Docker VM shares $HOME, not $TMPDIR (#765)
+        heads.mkdir(parents=True, exist_ok=True)
+        copy = Path(tempfile.mkdtemp(prefix="gates-" + sha[:7] + "-", dir=str(heads))).resolve()
         add = git(top, "worktree", "add", "--detach", str(copy), sha)
         if add.returncode:
             return refuse("git worktree add failed: " + add.stderr.strip())
@@ -440,6 +449,11 @@ def gate_table(specs, rules, root, ref=None):
     skipped = sum(l.endswith(": not run") for l in summary)  # a gate's output sits inside "pass (...)", so it can't end so
     passed = "ready (%d passed%s)" % (len(summary) - out, ", %d out of scope" % out if out else "")
     verdict = "not ready (%d failed, %d not run)" % (nfail, skipped) if failed else passed
+    if not failed and os.environ.get("GATES_PASS_OUTPUT"):  # red keeps only the failing output: the fix round and escalation read it
+        for label in [l for l, _ in pairs if l in runs]:
+            o = runs[label].stdout
+            body = "".join("  " + l for l in o[-PASS_MAX:].splitlines(True))  # indented: no row line reads as a Gates block or verdict
+            sys.stderr.write("== %s: output%s ==\n%s\n" % (label, " (its last %d characters)" % PASS_MAX if len(o) > PASS_MAX else "", body))
     moved = "\n- tree changed during gates" if tree(root) != before else ""
     print("### Gates\n" + "\n".join(summary) + moved + ("\n" + line if line else "") + "\n- started at: " + started
           + "\n- commit: " + commit(root) + "\n- verdict: " + verdict)

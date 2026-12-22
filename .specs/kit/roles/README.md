@@ -20,7 +20,7 @@ not typing**: light builds, standard inspects, deep plans and decides, and scrip
 | Inspection manager | [inspection-manager.md](inspection-manager.md) | deep | - | Organizer | review depth, disputed verdicts, the bar | reviews its own station's output | routed halts only |
 | Operations manager | [operations-manager.md](operations-manager.md) | deep | - | Organizer | boxes, cost caps, tracker, infra | relaxes a gate | story start and story end in code, routed halts as before |
 | Builder | [builder.md](builder.md) | light | deep | Build manager | one task, test first, gate run, Evidence (1) | approves; commits off branch | filled (1) |
-| Inspector | [inspector.md](inspector.md) | standard (the shipped configs run it on deep until #370) | deep | Inspection manager | fresh-context review of each task PR; deep on trust | edits code | filled |
+| Inspector | [inspector.md](inspector.md) | standard | deep | Inspection manager | fresh-context review of each task PR; deep on trust | edits code | filled |
 | Gates & tools | [gates-and-tools.md](gates-and-tools.md) | script | - | Operations manager | gates, ratchet, tripwires, provenance | uses AI | filled |
 
 1. A Builder runs on light when its task is well defined: Touches, acceptance criteria and a gate command are all

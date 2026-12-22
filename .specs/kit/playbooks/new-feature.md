@@ -61,6 +61,9 @@ Copy the template. Keep the sections in this order:
   without brackets in `requirements.md`. The lint checks all of it.
 - The first task is the decision gate (if there is one). Near the end come the gate run, the spec sync
   (`domains/` update) and the PR.
+- A task whose output is a guarded path (an ADR in the critical tier, `requirements.md`, `.specs/steering/`, CI or build
+  wrappers) is delivered outside the factory, by an agent session's own PR. Keep it apart from code tasks and declare
+  its Touches: the factory's `plan` then names it as a by-hand task before any dispatch (#754).
 - For refactors, the **safety net comes first**: characterisation tests (golden responses, query counts, auth matrix)
   on the *unchanged* code, in their own commit or PR. The refactor must pass them unchanged.
 - For long work, keep a `## ▶ Resume here` block at the top: goal, where the code is (branch, PR), what's done,
