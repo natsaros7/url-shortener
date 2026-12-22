@@ -17,7 +17,7 @@ Add jqwik `@Property` methods to the existing test classes, next to their `@Test
 | `TargetUrlTest#should_acceptOnlyUpTo2048Encoded_when_nonAsciiCountVaries` | `@Property(generation = GenerationMode.EXHAUSTIVE)` over `@ForAll @IntRange(min = 200, max = 250) int count`. Build `PREFIX + "€".repeat(count)`. When `20 + 9 * count <= LIMIT`, assert `TargetUrl.of` accepts. Otherwise assert it throws `InvalidLinkException`. `€` is UTF-8 `E2 82 AC`, so `URI.toASCIIString` writes `%E2%82%AC`, 9 characters, and the raw length (at most 270) stays under the raw check. [REQ-PROP-05] |
 | `.specs/domains/link-service/design.md` (Stack paragraph, the `Tests:` sentence) | Say that jqwik covers the base62 round trip and the alias and URL-length rules of `ShortCode` and `TargetUrl`. [REQ-PROP-07] |
 
-EXHAUSTIVE mode makes the two `TargetUrl` properties deterministic. They run every boundary value, including 2048/2049 and k = 225/226, on every build, and jqwik fails the property at once if a range ever grows past `tries`. The `ShortCode` properties use the default random generation with 1000 tries. jqwik's edge-case generation adds the empty string and the minimum and maximum lengths.
+EXHAUSTIVE mode makes the two `TargetUrl` properties deterministic. They run every boundary value, including 2048/2049 and k = 225/226, on every build, and jqwik fails the property at once if a range ever grows past `tries`. The two alias properties use random generation with 1000 tries; the reserved-word property runs all 552 case mixes exhaustively (jqwik picks exhaustive generation for that finite space). jqwik's edge-case generation adds the empty string and the minimum and maximum lengths.
 
 ## Tasks
 

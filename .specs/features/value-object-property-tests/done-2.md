@@ -24,7 +24,7 @@ Scope: `TargetUrlTest.java` only (`services/link-service/src/test/java/org/poc/u
 
 11. [REQ-PROP-06] Neither oracle predicate in `TargetUrlTest` uses a regex (`Pattern`, `matches`, `replaceAll` or similar). Neither calls `TargetUrl`, `ShortCode` or any other `src/main` code to compute the expected outcome. The only production call in each property is the one under test, `TargetUrl.of`.
 
-12. [REQ-PROP-06] Each boundary is checked by the oracle comparison itself. Changing `LIMIT` from 2048 to 2047 makes the 2048 case in property 1 and the 225 case in property 2 disagree with production, so each property would fail. The oracle is not tautological.
+12. [REQ-PROP-06] Each boundary is checked by the oracle comparison itself. Changing `LIMIT` from 2048 to 2047 makes the 2048 case in property 1 disagree with production, so property 1 fails (seen at the maintainer's re-gate: it failed at length 2048). Property 2 moves in steps of 9 characters (2045 at count 225, 2054 at 226), so it pins the encoded-length check only to somewhere in 2045-2053. The oracle is not tautological.
 
 13. [REQ-PROP-07] Neither property sets `tries` above 1000. Each either omits `tries` or sets a value no greater than the range size.
 

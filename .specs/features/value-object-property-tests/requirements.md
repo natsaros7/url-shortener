@@ -1,6 +1,6 @@
 # value-object-property-tests Property tests for the ShortCode and TargetUrl validators — Requirements
 
-Status: In progress
+Status: Done 2026-12-22 (natsaros7/url-shortener#60)
 
 Tracker: none (backlog card, source: final v1 review m9). Branch per the factory, `orch/value-object-property-tests/task-<n>` into `orch/value-object-property-tests/integration`. Size S.
 
