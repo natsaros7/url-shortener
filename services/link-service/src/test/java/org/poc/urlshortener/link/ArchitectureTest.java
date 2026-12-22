@@ -33,6 +33,15 @@ class ArchitectureTest {
             .matching("..adapter.(*)..").should().notDependOnEachOther();
 
     @ArchTest
+    static final ArchRule domainAndApplication_shouldNotDependOnRedis = noClasses().that()
+            .resideInAnyPackage("..domain..", "..application..").should().dependOnClassesThat()
+            .resideInAnyPackage("org.springframework.data.redis..", "io.lettuce..");
+
+    @ArchTest
+    static final ArchRule outAdapters_shouldNotDependOnEachOther = slices()
+            .matching("..adapter.out.(*)..").should().notDependOnEachOther();
+
+    @ArchTest
     static final ArchRule noFieldInjection = fields().should()
             .notBeAnnotatedWith(Autowired.class);
 
