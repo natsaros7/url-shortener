@@ -7,7 +7,8 @@
 ## Stack
 
 Java 25, Spring Boot 4.2.0 (webmvc, validation, actuator, jdbc, flyway), Micrometer Prometheus registry, Postgres
-driver (`services/link-service/pom.xml:18-53`). Tests: JUnit 5, Testcontainers Postgres, ArchUnit, jqwik
+driver (`services/link-service/pom.xml:18-53`). Tests: JUnit 5 examples, Testcontainers Postgres, ArchUnit, and jqwik
+properties for the base62 round trip and the alias and URL-length rules of `ShortCode` and `TargetUrl`
 (`services/link-service/pom.xml:55-89`). Image: multi-stage, layered jar, Temurin 25 JRE, non-root
 (`services/link-service/Dockerfile:3-25`).
 
