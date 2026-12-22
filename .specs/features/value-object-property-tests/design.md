@@ -26,14 +26,14 @@ EXHAUSTIVE mode makes the two `TargetUrl` properties deterministic. They run eve
 ShortCode alias and parse properties.
 
 - **Touches:** `services/link-service/src/test/java/org/poc/urlshortener/link/domain/ShortCodeTest.java`
-- Acceptance: the three `ShortCodeTest` properties above pass. The existing `@Test` and `@ParameterizedTest` methods are unchanged. The PR's Evidence holds the failing jqwik output with `aliasShape`'s upper bound shifted from 32 to 31 (counterexample of length 32), reverted before commit. Gate: S1, G1.
+- Acceptance: the three `ShortCodeTest` properties above pass. The existing `@Test` and `@ParameterizedTest` methods are unchanged. Gate: S1, G1.
 
 ### Task 2
 
 TargetUrl length-boundary properties.
 
 - **Touches:** `services/link-service/src/test/java/org/poc/urlshortener/link/domain/TargetUrlTest.java`
-- Acceptance: the two `TargetUrlTest` properties above pass, each reporting 101 and 51 tries in the jqwik report. Existing tests are unchanged. The PR's Evidence holds the failing jqwik output with `LIMIT` shifted from 2048 to 2047 (counterexample `length = 2048`), reverted before commit. Gate: S1, G1.
+- Acceptance: the two `TargetUrlTest` properties above pass, each reporting 101 and 51 tries in the jqwik report. Existing tests are unchanged. Gate: S1, G1.
 
 ### Task 3
 
@@ -70,7 +70,7 @@ Settled by the Planner as a two-way door inside test code (roles README: the Pla
 ## Tests
 
 - Edges: alias lengths 0, 3, 4, 32, 33 and 40 come from jqwik's string edge cases and `@StringLength(max = 40)`. The `_` and `-` characters come from `@Chars`. Non-ASCII, whitespace and emoji come from the default `String` arbitrary. Reserved words in every case mix come from the provider. Raw URL length runs 2000-2100 in full. ASCII-form length runs k = 200-250 in full, with the boundary at 225/226.
-- Mutation check per task ([REQ-PROP-06]): shift the oracle bound by one locally, see the property fail, revert, and paste the failure in the PR's Evidence.
+- Mutation check ([REQ-PROP-06]): at the maintainer's re-gate on the Mac, shift each oracle bound by one (`aliasShape` 32→31, `LIMIT` 2048→2047), see the property fail with a counterexample, and revert. The factory's box has no Maven, so a task PR can't carry this run.
 - The existing examples stay as a second net and are not edited ([REQ-PROP-07]).
 
 ## Rollout / rollback
