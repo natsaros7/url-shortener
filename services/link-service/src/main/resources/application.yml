@@ -22,6 +22,9 @@ management:
         http.server.requests: true
     tags:
       application: link-service
+  health:
+    redis:
+      enabled: false # a Redis outage must not turn health DOWN (REQ-CACHE-06)
   endpoint:
     health:
       probes:
