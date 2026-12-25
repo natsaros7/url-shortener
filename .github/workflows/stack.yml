@@ -1,0 +1,34 @@
+name: Stack
+
+# G3 and G4 (CLAUDE.md `## Gates`) on every PR that touches code, build, compose or scripts.
+# ci.yml (G1) stays unfiltered. The workflow's own path is listed, so a PR that only edits this file runs it.
+
+on:
+  pull_request:
+    paths:
+      - 'services/**'
+      - 'releases/**'
+      - 'edge/**'
+      - 'observability/**'
+      - 'scripts/**'
+      - 'load/**'
+      - 'pom.xml'
+      - '.mvn/**'
+      - '.github/workflows/stack.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Two steps, not one: each command line ends in `exit $rc`, which would end a shared shell before G4 ran.
+      - name: G3 stack smoke
+        run: scripts/stack-up.sh local && scripts/smoke.sh; rc=$?; scripts/stack-down.sh; exit $rc
+
+      - name: G4 observability profile
+        run: COMPOSE_PROFILES=observability scripts/stack-up.sh local && scripts/obs-check.sh; rc=$?; scripts/stack-down.sh; exit $rc
