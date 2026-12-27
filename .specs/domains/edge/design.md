@@ -21,6 +21,9 @@ Flow 2 in [`system/data-flows.md`](../../system/data-flows.md) shows the routing
 - Upstream keepalive 64 connections, idle 50 s, below Tomcat's 60 s
   (`edge/nginx.conf:2-9`). Without keepalive the edge ran out of source ports at about 470 new connections per second
   (finding 0, `releases/README.md:45-48`).
+- The edge re-resolves `link-service` through Docker's DNS (`127.0.0.11`, `valid=10s`): the upstream has a shared-memory
+  `zone` and its server line is `resolve` (`edge/nginx.conf:3-8`). A recreated link-service is followed within about 10 s,
+  with no edge restart or reload.
 
 ## Public interface
 
@@ -40,4 +43,4 @@ Listens on 80; compose publishes 127.0.0.1:8080 (`releases/compose.template.yml:
 
 ## Drift register (local)
 
-- nginx resolves the upstream once at startup (`README.md:148`); no edge metrics exporter (`README.md:147`).
+- No edge metrics exporter (`README.md:147`).
