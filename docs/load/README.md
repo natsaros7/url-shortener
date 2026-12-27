@@ -331,3 +331,63 @@ Entries from earlier iterations of the tooling (k6 memory and VU settings, knee 
 - **Screenshots:** [overview](img/breakpoint-20261203-152037-url-shortener-overview.png), [k6](img/breakpoint-20261203-152037-k6.png)
 - **Grafana:** `http://localhost:3000/d/url-shortener-overview?orgId=1&from=1796311208000&to=1796311636000` (k6 dashboard: `/d/k6` with `var-testid=breakpoint-20261203-152037`)
 - **Correction (2026-12-03, kernel evidence):** the Colima VM kernel log shows the same kill as breakpoint-20261203-143417: `Memory cgroup out of memory: Killed process 41361 (java) total-vm:7530768kB, anon-rss:513244kB`. The 449 drops before the knee (first at about 6.3k req/s) make this run INVALID by the rules; the failure mechanism repeats.
+
+## load-20261227-215803
+
+- **Date (UTC):** 2026-12-27 21:58:04 to 21:58:35; train: local @ 315b036; test: `load` (K6_SCALE=0.1)
+- **Verdict:** INVALID: k6 dropped 289.00 iterations before the knee;Colima VM idle fell to 2.4% (< 15%) before the knee
+- **Limits:** url-shortener-postgres-1 1 cpu / 512 MiB; url-shortener-link-service-1 2 cpu / 512 MiB; url-shortener-edge-1 1 cpu / 64 MiB; k6 2 cpu / 2 GiB; Colima factory: 10 CPU, 18GiB RAM, aarch64; images: edge=nginx:1.31.11-alpine-slim link-service=ghcr.io/natsaros7/url-shortener-link-service:local postgres=postgres:19.0 
+- **k6 summary:** achieved 327.55 req/s (whole run), p50 3454.80 ms, p95 4830.43 ms, p99 5102.03 ms, errors 0.00%, dropped iterations 1172, k6 exit code 0
+- **Min Colima VM idle before the knee:** 2.4%; **dropped before the knee:** 289.00
+- **k6 CPU throttling before the knee** (`container_cpu_cfs_throttled_periods_total / container_cpu_cfs_periods_total`, INVALID above 0.05): 0.00%
+- **Note:** harness check (task 3: COLIMA_PROFILE, train label, k6 throttling)
+- **Evidence at the knee (first k6 p95 > 50 ms or 100 failed requests; evaluated 10 s earlier if the container restarted) (t = 21:58:24 UTC, 30 s rates):**
+  - achieved `sum(rate(k6_http_reqs_total{testid=...}[30s]))`: 101.67 req/s; target `max(k6_target_rps)`: 500.00
+  - k6 p95 `max(k6_http_req_duration_p95)`: 4975.8 ms; link-service p95 `histogram_quantile(0.95, ... http_server_requests_seconds_bucket)`: 998.6 ms
+  - CPU cores `rate(container_cpu_usage_seconds_total[30s])`: url-shortener-postgres-1=0.05, url-shortener-link-service-1=0.7, url-shortener-edge-1=0.04
+  - `hikaricp_connections_pending`: 0.00 (active 1.00 / 10); `tomcat_threads_busy_threads`: 200.00 / 200
+  - **peaks from start to knee** (`max_over_time(...[20s:5s])`): link-service CPU 0.43, postgres CPU 0.04, edge CPU 0.03, link-service memory 411 MiB, Hikari pending 0.00, Hikari active 1.00 / 10, Tomcat busy 200.00 / 200
+  - **first reached** (`first time each series reaches the level, 5 s resolution`):
+    - link-service CPU >= 1.8 of 2 cores: not reached
+    - postgres CPU >= 0.9 of 1 core: not reached
+    - edge CPU >= 0.9 of 1 core: not reached
+    - Hikari pending >= 5: not reached
+    - Tomcat busy threads >= 180 of 200: 21:58:24 UTC at about 101.67 req/s
+    - link-service memory >= 480 MiB of 512: not reached
+    - k6 dropped iterations > 0: 21:58:24 UTC at about 101.67 req/s
+  - Postgres TPS `rate(pg_stat_database_xact_commit{datname="links"}[30s])`: 146.12; link-service memory `container_memory_working_set_bytes`: 445 MiB
+  - k6 `dropped_iterations` total at the knee/end: 289.00 / 1172.00; link-service container (`docker inspect`): RestartCount +0 during the run, OOMKilled=false (state of the last start)
+
+  - edge log lines `Address not available` (source-port exhaustion): 0
+- **Screenshots:** [overview](img/load-20261227-215803-url-shortener-overview.png), [k6](img/load-20261227-215803-k6.png)
+- **Grafana:** `http://localhost:3000/d/url-shortener-overview?orgId=1&from=1798408654000&to=1798408745000` (k6 dashboard: `/d/k6` with `var-testid=load-20261227-215803`)
+
+## load-20261227-220146
+
+- **Date (UTC):** 2026-12-27 22:01:47 to 22:02:10; train: local @ 315b036; test: `load` (K6_SCALE=0.1)
+- **Verdict:** valid
+- **Limits:** url-shortener-postgres-1 1 cpu / 512 MiB; url-shortener-link-service-1 2 cpu / 512 MiB; url-shortener-edge-1 1 cpu / 64 MiB; k6 2 cpu / 2 GiB; Colima factory: 10 CPU, 18GiB RAM, aarch64; images: edge=nginx:1.31.11-alpine-slim link-service=ghcr.io/natsaros7/url-shortener-link-service:local postgres=postgres:19.0 
+- **k6 summary:** achieved 455.32 req/s (whole run), p50 2.23 ms, p95 1023.84 ms, p99 1186.33 ms, errors 0.00%, dropped iterations 0, k6 exit code 0
+- **Min Colima VM idle before the knee:** 78.5%; **dropped before the knee:** 0.00
+- **k6 CPU throttling before the knee** (`container_cpu_cfs_throttled_periods_total / container_cpu_cfs_periods_total`, INVALID above 0.05): 0.00%
+- **Note:** harness check (task 3), rerun on a quiet VM
+- **Evidence at the knee (first k6 p95 > 50 ms or 100 failed requests; evaluated 10 s earlier if the container restarted) (t = 22:02:07 UTC, 30 s rates):**
+  - achieved `sum(rate(k6_http_reqs_total{testid=...}[30s]))`: 253.16 req/s; target `max(k6_target_rps)`: 500.00
+  - k6 p95 `max(k6_http_req_duration_p95)`: 1136.7 ms; link-service p95 `histogram_quantile(0.95, ... http_server_requests_seconds_bucket)`: 441.8 ms
+  - CPU cores `rate(container_cpu_usage_seconds_total[30s])`: url-shortener-postgres-1=0.07, url-shortener-link-service-1=0.95, url-shortener-edge-1=0.06
+  - `hikaricp_connections_pending`: 0.00 (active 0.00 / 10); `tomcat_threads_busy_threads`: 1.00 / 200
+  - **peaks from start to knee** (`max_over_time(...[20s:5s])`): link-service CPU 0.87, postgres CPU 0.07, edge CPU 0.05, link-service memory 453 MiB, Hikari pending 0.00, Hikari active 0.00 / 10, Tomcat busy 200.00 / 200
+  - **first reached** (`first time each series reaches the level, 5 s resolution`):
+    - link-service CPU >= 1.8 of 2 cores: not reached
+    - postgres CPU >= 0.9 of 1 core: not reached
+    - edge CPU >= 0.9 of 1 core: not reached
+    - Hikari pending >= 5: not reached
+    - Tomcat busy threads >= 180 of 200: not reached
+    - link-service memory >= 480 MiB of 512: not reached
+    - k6 dropped iterations > 0: not reached
+  - Postgres TPS `rate(pg_stat_database_xact_commit{datname="links"}[30s])`: 251.20; link-service memory `container_memory_working_set_bytes`: 457 MiB
+  - k6 `dropped_iterations` total at the knee/end: 0.00 / n/a; link-service container (`docker inspect`): RestartCount +0 during the run, OOMKilled=false (state of the last start)
+
+  - edge log lines `Address not available` (source-port exhaustion): 0
+- **Screenshots:** [overview](img/load-20261227-220146-url-shortener-overview.png), [k6](img/load-20261227-220146-k6.png)
+- **Grafana:** `http://localhost:3000/d/url-shortener-overview?orgId=1&from=1798408877000&to=1798408960000` (k6 dashboard: `/d/k6` with `var-testid=load-20261227-220146`)
