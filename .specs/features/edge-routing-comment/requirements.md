@@ -1,6 +1,6 @@
 # edge-routing-comment Make the edge config's header comment match its routing — Requirements
 
-Status: In progress
+Status: Done 2026-12-28 (natsaros7/url-shortener#78)
 
 Tracker: none (backlog card, source: Drift D1). Branch per the factory, `orch/edge-routing-comment/task-<n>` into `orch/edge-routing-comment/integration`. Size XS.
 

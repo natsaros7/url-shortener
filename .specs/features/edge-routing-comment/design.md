@@ -63,7 +63,7 @@ The card offers both. The as-built spec (REQ-EDGE-03) and smoke already treat "e
 
 ## Rollout / rollback
 
-No flag. The fixed comment ships with the next stack-up or train cut. Rollback: revert the commit.
+No flag. Deploy impact: train job: the next cut copies `edge/nginx.conf`, so the fixed comment ships with it (or with the next stack-up). Rollback: revert the commit.
 
 ## Spec and doc impact
 
