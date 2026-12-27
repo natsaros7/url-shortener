@@ -13,7 +13,7 @@ K6_SCALE=0.1 scripts/load.sh stress                        # shorter run for a h
 K6_CPUS=4 scripts/load.sh breakpoint                       # more CPUs for k6 (the v1 milestone runs: 4, in a 10 CPU VM)
 ```
 
-`load.sh` needs the stack up and does not start or stop it. Restart the stack between full runs
+`load.sh` needs the stack up and does not start or stop it. `COLIMA_PROFILE` (default `default`) names the VM the stack runs on; `DOCKER_HOST` must be that VM's socket (`unix://$HOME/.colima/<profile>/docker.sock`), or the script exits 2. Restart the stack between full runs
 (`scripts/stack-down.sh` keeps volumes, so Prometheus data survives).
 k6 (pinned image, `--cpus ${K6_CPUS:-2} --memory 2g`) shares the Colima VM with the stack; fixed CPU limits are in `releases/compose.template.yml`.
 
@@ -22,10 +22,11 @@ k6 (pinned image, `--cpus ${K6_CPUS:-2} --memory 2g`) shares the Colima VM with 
 The knee is the first moment (5 s resolution, 20 s after the start) when the k6 p95 passes 50 ms or 100 requests have failed; a run without a knee is judged over its whole length. A run is marked **INVALID** when, before the knee (one 5 s step earlier, because k6 drops iterations while it waits on a dying service):
 
 - k6 reported `dropped_iterations` (the load generator, not the system, was the limit), or
-- the Colima VM idle CPU fell under 15% (`colima ssh -- top -bn2`), or
-- k6 was OOM-killed.
+- the Colima VM idle CPU fell under 15% (`colima ssh -p <profile> -- top -bn2`), or
+- k6 was OOM-killed, or
+- k6 was CPU-throttled in more than `K6_THROTTLE_MAX` (default 0.05) of its CFS periods (`container_cpu_cfs_throttled_periods_total / container_cpu_cfs_periods_total`).
 
-A run is marked **UNVERIFIED** (not valid) when its evidence is missing: Prometheus was not reachable, no k6 series reached Prometheus, or no VM idle sample exists.
+A run is marked **UNVERIFIED** (not valid) when its evidence is missing: Prometheus was not reachable, no k6 series reached Prometheus, no VM idle sample exists, no k6 CPU throttling series exists, or the stack's train is unknown (not started from `releases/`).
 A run with no knee is also INVALID when the k6 summary reports dropped iterations.
 
 Invalid and unverified runs stay in the journal, marked, and are not rows of the results table (`releases/README.md` lists them separately).

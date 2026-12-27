@@ -32,8 +32,8 @@ mkdir -p "$RESULTS" "$ROOT/docs/load/img"
 docker compose -p url-shortener ps -q edge | grep -q . || { echo "stack is not up: run scripts/stack-up.sh local first" >&2; exit 1; }
 # The train the running stack came from (m6): stack-up.sh starts releases/<train>/compose.yml, or the template for `local`.
 FILES=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' url-shortener-edge-1 2>/dev/null || true)
-if [[ $FILES =~ releases/([^/,]+)/compose\.yml ]]; then TRAIN=${BASH_REMATCH[1]}
-elif [[ $FILES == *releases/compose.template.yml* ]]; then TRAIN=local
+if [[ $FILES =~ (^|[/,])releases/([^/,]+)/compose\.yml ]]; then TRAIN=${BASH_REMATCH[2]}
+elif [[ $FILES =~ (^|[/,])releases/compose\.template\.yml ]]; then TRAIN=local
 else TRAIN=UNKNOWN; fi
 OBS=0; curl -sf --max-time 3 "$PROM/-/ready" >/dev/null && OBS=1
 [[ $OBS == 1 ]] || echo "WARN: Prometheus not reachable, run has no metrics or screenshots" >&2
@@ -110,16 +110,18 @@ if [[ $DROPPED_PRE == n/a ]]; then
   DROPPED_PRE=0
 fi
 [[ $MIN_IDLE == n/a ]] && UNVERIFIED+=("no Colima VM idle samples (colima ssh -p $COLIMA_PROFILE top failed)")
-# k6 starved of CPU under-drives the target (T9 #10): the share of its CFS periods throttled up to the knee. --rm keeps the
-# series in Prometheus for 5 min, so the query at VAL_END still finds it. No series: n/a, and the evidence line says why.
+# k6 starved of CPU under-drives the target (T9 #10): the share of its CFS periods throttled up to the knee, from the
+# cumulative counters at VAL_END. A failed query must not end the run before its entry is written: it reads as n/a.
 THR=n/a; THR_WHY="no cAdvisor CFS series for k6-$TESTID"
 if [[ $OBS == 1 ]]; then
-  thr=$(q "max(container_cpu_cfs_throttled_periods_total{name=\"k6-$TESTID\"})" "$VAL_END")
-  per=$(q "max(container_cpu_cfs_periods_total{name=\"k6-$TESTID\"})" "$VAL_END")
+  thr=$(q "max(container_cpu_cfs_throttled_periods_total{name=\"k6-$TESTID\"})" "$VAL_END") || thr=n/a
+  per=$(q "max(container_cpu_cfs_periods_total{name=\"k6-$TESTID\"})" "$VAL_END") || per=n/a
   THR=$(awk -v t="$thr" -v p="$per" 'BEGIN{ if (t ~ /^[0-9.eE+-]+$/ && p ~ /^[0-9.eE+-]+$/ && p > 0) printf "%.4f", t/p; else print "n/a" }')
 else THR_WHY="Prometheus was not reachable"; fi
+[[ $OBS == 1 && $THR == n/a ]] && UNVERIFIED+=("no k6 CPU throttling series in Prometheus")
+[[ $TRAIN == UNKNOWN ]] && UNVERIFIED+=("the stack's train is unknown (not started from releases/)")
 [[ $THR != n/a ]] && awk -v s="$THR" -v m="$K6_THROTTLE_MAX" 'BEGIN{exit !(s>m)}' \
-  && REASONS+=("k6 was CPU-throttled in $(awk -v s="$THR" 'BEGIN{printf "%.1f", s*100}')% of its periods before the knee (> $K6_THROTTLE_MAX)")
+  && REASONS+=("k6 was CPU-throttled in $(awk -v s="$THR" 'BEGIN{printf "%.2f", s*100}')% of its periods before the knee (> $K6_THROTTLE_MAX)")
 awk -v d="$DROPPED_PRE" 'BEGIN{exit !(d>0)}' && REASONS+=("k6 dropped $(num "$DROPPED_PRE") iterations before the knee")
 [[ $MIN_IDLE != n/a ]] && awk -v i="$MIN_IDLE" 'BEGIN{exit !(i<15)}' && REASONS+=("Colima VM idle fell to ${MIN_IDLE}% (< 15%) before the knee")
 S=$RESULTS/$TESTID.json
@@ -180,7 +182,7 @@ cat <<EOF
 - **Limits:** ${LIMITS}k6 $K6_CPUS cpu / 2 GiB; Colima $COLIMA; images: $IMAGES
 - **k6 summary:** achieved $(num "$ACH") req/s (whole run), p50 $(num "$P50") ms, p95 $(num "$P95") ms, p99 $(num "$P99") ms, errors $(awk -v e="$ERR" 'BEGIN{printf "%.2f", e*100}')%, dropped iterations $DROP, k6 exit code $K6_RC
 - **Min Colima VM idle before the knee:** ${MIN_IDLE}%; **dropped before the knee:** $(num "$DROPPED_PRE")
-- **k6 CPU throttling before the knee** (\`container_cpu_cfs_throttled_periods_total / container_cpu_cfs_periods_total\`, INVALID above $K6_THROTTLE_MAX): $([[ $THR == n/a ]] && echo "n/a ($THR_WHY)" || awk -v s="$THR" 'BEGIN{printf "%.1f%%", s*100}')
+- **k6 CPU throttling before the knee** (\`container_cpu_cfs_throttled_periods_total / container_cpu_cfs_periods_total\`, INVALID above $K6_THROTTLE_MAX): $([[ $THR == n/a ]] && echo "n/a ($THR_WHY)" || awk -v s="$THR" 'BEGIN{printf "%.2f%%", s*100}')
 EOF
 [[ -n $NOTE ]] && echo "- **Note:** $NOTE"
 [[ -n $SNAP_NOTE ]] && echo "- **Note:** $SNAP_NOTE (check the Grafana link, the run data is in Prometheus)"
