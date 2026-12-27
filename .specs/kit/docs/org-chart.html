@@ -76,6 +76,7 @@ code{font:12.5px var(--mono)}
 }
 @media print{body{padding:0}}
 </style>
+<!-- specter-theme:start --><script>(function(){var d=document,r=d.documentElement,K='specterTheme',q=matchMedia('(prefers-color-scheme: light)');try{var s=localStorage.getItem(K);if(s==='light'||s==='dark')r.setAttribute('data-theme',s)}catch(e){}function cur(){return r.getAttribute('data-theme')||(q.matches?'light':'dark')}function lab(){var t=(cur()==='dark'?'light':'dark')+' theme';[].forEach.call(d.querySelectorAll('.specter-theme'),function(b){if(b.textContent!==t)b.textContent=t})}function put(){if(!d.querySelector('.specter-theme')){var w=d.createElement('div'),b=d.createElement('button');w.className='specter-theme-bar';w.style.cssText='display:flex;justify-content:flex-end;padding:8px 10px 0';b.type='button';b.className='specter-theme';b.style.cssText='padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--sky-2);color:var(--muted);cursor:pointer;font:12px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace';w.appendChild(b);d.body.insertBefore(w,d.body.firstChild)}var st=d.createElement('style');st.textContent='@media print{.specter-theme,.specter-theme-bar{display:none!important}}';d.head.appendChild(st);lab();if(window.MutationObserver)new MutationObserver(lab).observe(d.body,{childList:true,subtree:true})}d.addEventListener('click',function(e){if(!(e.target.closest&&e.target.closest('.specter-theme')))return;r.setAttribute('data-theme',cur()==='dark'?'light':'dark');try{localStorage.setItem(K,cur())}catch(e){}lab()});if(q.addEventListener)q.addEventListener('change',lab);if(d.body)put();else d.addEventListener('DOMContentLoaded',put)})();</script><!-- specter-theme:end -->
 </head>
 <body>
 <div class="frame">
@@ -95,7 +96,7 @@ code{font:12.5px var(--mono)}
    <li><div class="node"><div class="top"><a class="name" href="../roles/builder.md">Builder</a><span class="tier">light</span></div><p class="owns">one task, test first, gate run, Evidence</p><div class="seat">Seat today: filled</div></div></li>
    </ul>
   </li>
-  <li><div class="node partial"><div class="top"><a class="name" href="../roles/inspection-manager.md">Inspection manager</a><span class="tier">deep</span></div><p class="owns">review depth, disputed verdicts, the bar</p><div class="seat">Seat today: routed halts only</div></div>
+  <li><div class="node partial"><div class="top"><a class="name" href="../roles/inspection-manager.md">Inspection manager</a><span class="tier">deep</span></div><p class="owns">review depth, disputed verdicts, the bar</p><div class="seat">Seat today: review depth, scoped re-reviews and the story&#x27;s follow-up in code and in the tool, routed halts as before</div></div>
    <ul>
    <li><div class="node"><div class="top"><a class="name" href="../roles/inspector.md">Inspector</a><span class="tier">standard</span></div><p class="owns">fresh-context review of each task PR; deep on trust</p><div class="seat">Seat today: filled</div></div></li>
    </ul>

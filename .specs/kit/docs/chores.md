@@ -49,6 +49,27 @@ launchd on macOS runs one program, so use `/bin/sh -c` for the pull. Save as `~/
 </plist>
 ```
 
+systemd on Linux: a user service and its timer. Save both in `~/.config/systemd/user/`, then `systemctl --user enable --now
+specter-chores.timer` (and `loginctl enable-linger $USER`, so it runs while you are logged out).
+
+```ini
+# specter-chores.service
+[Service]
+Type=oneshot
+WorkingDirectory=/path/to/chores-clone
+ExecStart=/bin/sh -c 'git pull --ff-only && python3 .specs/kit/scripts/gates.py --file .specs/steering/autonomy.md'
+```
+
+```ini
+# specter-chores.timer
+[Timer]
+OnCalendar=Mon..Fri 07:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
 ## On a shared machine (CI)
 
 GitHub Actions:

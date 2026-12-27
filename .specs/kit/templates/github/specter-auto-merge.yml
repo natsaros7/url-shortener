@@ -10,13 +10,13 @@
 #   - "Allow GitHub Actions to create and approve pull requests" left off, auto-merge allowed, squash merge allowed.
 # The job runs only for a same-repository head by an OWNER, MEMBER or COLLABORATOR: pull_request_target also fires for fork PRs.
 # It never runs for a head ending in /integration: that is a final story PR, merged by the maintainer with a merge commit.
+# It runs only for a PR into the default branch, whatever its name: `on:` takes no expression, so the job if: checks it.
 # This job is not a required check: its failure never blocks a PR a human approved.
 name: specter-auto-merge
 
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, edited, ready_for_review]
-    branches: [main]
 
 permissions:
   contents: read
@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   auto-merge:
-    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) && !endsWith(github.event.pull_request.head.ref, '/integration')
+    if: github.event.pull_request.base.ref == github.event.repository.default_branch && github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) && !endsWith(github.event.pull_request.head.ref, '/integration')
     runs-on: ubuntu-latest
     environment: specter-approver
     timeout-minutes: 5
@@ -39,6 +39,7 @@ jobs:
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       TITLE: ${{ github.event.pull_request.title }}
       BODY: ${{ github.event.pull_request.body }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       # The base branch's code and kit: the PR's own files are never checked out.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,7 +54,7 @@ jobs:
           set -eu
           unshallow=
           [ "$(git rev-parse --is-shallow-repository)" = true ] && unshallow=--unshallow
-          git fetch --no-tags $unshallow origin +refs/heads/main:refs/remotes/origin/main "$HEAD_SHA"
+          git fetch --no-tags $unshallow origin "+refs/heads/$DEFAULT_BRANCH:refs/remotes/origin/$DEFAULT_BRANCH" "$HEAD_SHA"
 
       - name: Check
         id: check
@@ -66,7 +67,7 @@ jobs:
             echo "rc=1" >> "$GITHUB_OUTPUT"; exit 0
           fi
           printf '%s' "$BODY" > "$RUNNER_TEMP/pr.md"
-          base=$(git rev-parse refs/remotes/origin/main)
+          base=$(git rev-parse "refs/remotes/origin/$DEFAULT_BRANCH")
           rc=0
           python3 .specs/kit/scripts/ready.py --specs .specs --range "$base...$HEAD_SHA" \
             --pr "$RUNNER_TEMP/pr.md" --auto-merge || rc=$?

@@ -21,6 +21,7 @@ The author's report is a claim to refute; the code path is the evidence.
 - For each new guard or branch, name the test that goes red without it and say why (with a shell, in a throwaway
   worktree of the head: delete the line and run the test).
 - Check that every fake and stub keeps the real contract.
+- Try to refute each claim in the PR's Evidence: open it and say what it does not show.
 
 Done when every claim in the author's report is confirmed or refuted, and every new guard has its red test named or
 its missing test filed as a finding.
@@ -64,7 +65,9 @@ The verdict on each finding: `blocker` or `advisory`, by the rule below. See the
 - Out: the verdict table from `.specs/kit/docs/review-loop.md`,
   `| Severity | Location | Evidence | Trigger | Consequence | Fix |`, severity `blocker` or `advisory`. A blocker is
   complete when Location (`path:line`), Evidence (a quote), Trigger and Consequence are all filled; one missing any of
-  them counts as advisory. Report real issues and leave style to the linter. Add `- complexity: trivial` or
+  them counts as advisory. Report real issues and leave style to the linter. Sort what you report in three parts:
+  blockers (rows of severity `blocker`, or a `### Blockers` heading), advisories (rows of severity `advisory`, or list
+  items under `### Advisories`: each an open item worth filing) and `### Notes` (what you checked; never filed). Add `- complexity: trivial` or
   `- complexity: non-trivial` to `### Review`: `trivial` only for a change a reader understands in one pass, with no
   new branch, no new dependency and no changed contract.
 - A review file you write by hand is what `pr_body.py check` reads at the merge bar: one `VERDICT: CLEAN` or

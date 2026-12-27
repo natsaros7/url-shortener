@@ -34,6 +34,7 @@ CSS = specter_style.css() + "\n" + specter_style.font_face() + """
 *{box-sizing:border-box}html{background:var(--sky);color-scheme:dark}
 @media (prefers-color-scheme:light){html:not([data-theme="dark"]){color-scheme:light}}html[data-theme="light"]{color-scheme:light}
 body{margin:0;padding:2rem 1rem 7rem;background:var(--sky);color:var(--ink);font:15px/1.55 var(--sans)}main{max-width:960px;margin:auto}
+p,td,li{overflow-wrap:anywhere}
 a{color:var(--ink);text-underline-offset:3px;text-decoration-color:var(--faint)}:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 h1{margin:0;font:400 2.2rem/1.2 var(--serif)}h2{margin:2.5rem 0 .75rem;font:400 1.5rem/1.3 var(--serif)}code{font:.85em var(--mono)}
 h3{margin:0 0 .3rem;font:600 1rem/1.3 var(--sans)}.lead{font-size:1.1rem;margin:.4rem 0 1rem;color:var(--muted)}.prog{margin:.4rem 0}
@@ -351,18 +352,18 @@ def render(specs, name):
     tasks = tasks_section(model)
     data = dump({"feature": name, "entries": entries})
     scripts = (LOGIC, "const DATA = %s;\n%s" % (data, DOMJS))
-    hashes = " ".join("'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in scripts)
+    hashes = " ".join("'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in scripts + (specter_style.THEME_JS,))
     csp = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; script-src " + hashes
     stars = '<span class="stars">%s</span>' % "".join(
         '<svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true">%s</svg>'
         % specter_style.glyph("done" if i < done else "todo", seed=i + 1) for i in range(total))  # same count as the text line
     return (
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="%s">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title><style>%s</style></head><body><main>'
+        '<meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title><style>%s</style>%s</head><body><main>'
         '<p class="mu">%s · %s</p><h1>%s</h1>%s<div class="prog">%s<b>%d of %d tasks done</b> <span class="mu">· %s</span></div>%s%s%s%s</main>'
         '<div id="sticky"><code id="line"></code><button id="copy" disabled>Copy</button><button id="reset">Reset to recorded</button>'
         '<span id="msg"></span></div><script id="logic">%s</script><script>%s</script></body></html>\n'
-        % (csp, E(title), CSS, E(name), E(state), E(title), lead, stars, done, total, E(state),
+        % (csp, E(title), CSS, specter_style.theme_script(), E(name), E(state), E(title), lead, stars, done, total, E(state),
            picture(fdir, title), decisions, tasks, requirements_section(req, config["req_id_pattern"]), scripts[0], scripts[1]))
 
 
@@ -412,6 +413,7 @@ def main(argv):
             return usage()
         else:
             feature = a
+    feature = feature and spec_lint.feature_name(specs, feature)  # after the loop: --specs may follow the feature (#541)
     root = specs / "features"
     if not root.is_dir() or every == bool(feature) or (every and (out or not out_dir)) or (feature and out_dir) or (stub and (every or out)):
         return usage()
