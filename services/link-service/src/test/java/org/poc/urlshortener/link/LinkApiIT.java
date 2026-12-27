@@ -2,13 +2,17 @@ package org.poc.urlshortener.link;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpClient.Redirect;
 import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.poc.urlshortener.link.application.LinkService;
@@ -52,6 +56,33 @@ class LinkApiIT {
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(response.statusCode()).isEqualTo(302);
         assertThat(response.headers().firstValue("Location")).contains("https://example.com/a?b=1");
+    }
+
+    @Test
+    void should_answer410_when_linkExpiresAfterFirstRedirect() throws Exception {
+        final var expiresAt = Instant.now().plusSeconds(2);
+        final var created = client().post().uri("/api/links")
+                .body(Map.of("url", "https://example.com/expiring", "expiresAt", expiresAt.toString()))
+                .retrieve().toBodilessEntity();
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        final var path = created.getHeaders().getLocation().getPath();
+
+        final var first = get(path);
+        assertThat(first.statusCode()).isEqualTo(302);
+        assertThat(first.headers().firstValue("Location")).contains("https://example.com/expiring");
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> Instant.now().isAfter(expiresAt));
+
+        // one request, no polling: a stale cache entry must not turn into a late 302 that a retry hides
+        final var expired = get(path);
+        assertThat(expired.statusCode()).isEqualTo(410);
+        assertThat(expired.body()).contains("Link expired");
+    }
+
+    private HttpResponse<String> get(final String path) throws Exception {
+        return HttpClient.newBuilder().followRedirects(Redirect.NEVER).build().send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build(),
+                BodyHandlers.ofString());
     }
 
     @Test
