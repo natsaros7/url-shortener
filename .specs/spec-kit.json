@@ -1,5 +1,6 @@
 {
   "kit_version": "0.14.0",
+  "gates_parallel": ["G1", "G3"],
   "code_globs": [
     "services/*",
     "edge/*",
