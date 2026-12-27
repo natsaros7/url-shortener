@@ -1,6 +1,6 @@
 # edge-upstream-re-resolve Re-resolve link-service at the edge after the container is recreated — Requirements
 
-Status: In progress
+Status: Done 2026-12-28 (natsaros7/url-shortener#83)
 
 Tracker: none (backlog card, source: final v1 review m7). Branch per the factory, `orch/edge-upstream-re-resolve/task-<n>` into `orch/edge-upstream-re-resolve/integration`. Size XS.
 
