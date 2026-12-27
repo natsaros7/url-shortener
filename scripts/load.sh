@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# macOS only (BSD date, colima). Usage: [K6_SCALE=0.1] [K6_CPUS=2] [TARGET_RPS=n] [NOTE=text] scripts/load.sh load|stress|breakpoint|spike|soak
+# macOS only (BSD date, colima). Usage: [COLIMA_PROFILE=default] [K6_SCALE=0.1] [K6_CPUS=2] [TARGET_RPS=n] [NOTE=text]
+#   scripts/load.sh load|stress|breakpoint|spike|soak
 # Runs k6 against the stack that is already up (does not start or stop it), takes Grafana screenshots
 # and appends one entry to docs/load/README.md. Needs COMPOSE_PROFILES=observability up for evidence.
+# COLIMA_PROFILE names the VM the stack runs on: the idle sampler and the Colima line read that VM, so DOCKER_HOST must be its socket.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 TEST=${1:?usage: load.sh load|stress|breakpoint|spike|soak}
@@ -10,6 +12,14 @@ K6_IMAGE=${K6_IMAGE:-grafana/k6:2.4.0}
 K6_CPUS=${K6_CPUS:-2}
 # --cpus 0 would mean no limit, so a k6 limit must be above zero.
 [[ $K6_CPUS =~ ^([1-9][0-9]*(\.[0-9]+)?|0\.[0-9]*[1-9][0-9]*)$ ]] || { echo "K6_CPUS must be a number above 0, got: $K6_CPUS" >&2; exit 2; }
+COLIMA_PROFILE=${COLIMA_PROFILE:-default}
+[[ $COLIMA_PROFILE =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "COLIMA_PROFILE is not a profile name: $COLIMA_PROFILE" >&2; exit 2; }
+# The docker calls follow DOCKER_HOST, the sampler follows the profile: they must name one VM, or the verdict reads the wrong one.
+SOCK="unix://$HOME/.colima/$COLIMA_PROFILE/docker.sock"
+[[ ${DOCKER_HOST:-} == "$SOCK" ]] || {
+  echo "DOCKER_HOST (${DOCKER_HOST:-unset}) is not the $COLIMA_PROFILE VM's socket: export DOCKER_HOST=$SOCK, or set COLIMA_PROFILE" >&2; exit 2; }
+K6_THROTTLE_MAX=${K6_THROTTLE_MAX:-0.05}  # share of k6's CFS periods throttled before the knee above which the run is INVALID
+[[ $K6_THROTTLE_MAX =~ ^(0(\.[0-9]+)?|1(\.0+)?)$ ]] || { echo "K6_THROTTLE_MAX must be a share from 0 to 1, got: $K6_THROTTLE_MAX" >&2; exit 2; }
 PROM=${PROM:-http://localhost:9090}
 GRAFANA=${GRAFANA:-http://localhost:3000}
 JOURNAL=${JOURNAL:-$ROOT/docs/load/README.md}
@@ -20,13 +30,18 @@ NOTE=${NOTE:-}
 mkdir -p "$RESULTS" "$ROOT/docs/load/img"
 
 docker compose -p url-shortener ps -q edge | grep -q . || { echo "stack is not up: run scripts/stack-up.sh local first" >&2; exit 1; }
+# The train the running stack came from (m6): stack-up.sh starts releases/<train>/compose.yml, or the template for `local`.
+FILES=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' url-shortener-edge-1 2>/dev/null || true)
+if [[ $FILES =~ releases/([^/,]+)/compose\.yml ]]; then TRAIN=${BASH_REMATCH[1]}
+elif [[ $FILES == *releases/compose.template.yml* ]]; then TRAIN=local
+else TRAIN=UNKNOWN; fi
 OBS=0; curl -sf --max-time 3 "$PROM/-/ready" >/dev/null && OBS=1
 [[ $OBS == 1 ]] || echo "WARN: Prometheus not reachable, run has no metrics or screenshots" >&2
 
 # --- VM idle sampler (validity rule: idle must stay >= 15%) ---
 IDLE=$(mktemp)
 ( while :; do
-    i=$(colima ssh -- top -bn2 -d1 2>/dev/null | grep '^%Cpu' | tail -1 | sed -E 's/.* ([0-9.]+) id.*/\1/') || true
+    i=$(colima ssh -p "$COLIMA_PROFILE" -- top -bn2 -d1 2>/dev/null | grep '^%Cpu' | tail -1 | sed -E 's/.* ([0-9.]+) id.*/\1/') || true
     [[ -n ${i:-} ]] && echo "$(date +%s) $i" >> "$IDLE"
     sleep 3
   done ) & SAMPLER=$!
@@ -94,7 +109,17 @@ if [[ $DROPPED_PRE == n/a ]]; then
   [[ $OBS == 1 && $(q "count(k6_http_reqs_total{testid=\"$TESTID\"})" "$VAL_END") == n/a ]] && UNVERIFIED+=("no k6 series for this testid in Prometheus (remote-write failed?)")
   DROPPED_PRE=0
 fi
-[[ $MIN_IDLE == n/a ]] && UNVERIFIED+=("no Colima VM idle samples (colima ssh top failed)")
+[[ $MIN_IDLE == n/a ]] && UNVERIFIED+=("no Colima VM idle samples (colima ssh -p $COLIMA_PROFILE top failed)")
+# k6 starved of CPU under-drives the target (T9 #10): the share of its CFS periods throttled up to the knee. --rm keeps the
+# series in Prometheus for 5 min, so the query at VAL_END still finds it. No series: n/a, and the evidence line says why.
+THR=n/a; THR_WHY="no cAdvisor CFS series for k6-$TESTID"
+if [[ $OBS == 1 ]]; then
+  thr=$(q "max(container_cpu_cfs_throttled_periods_total{name=\"k6-$TESTID\"})" "$VAL_END")
+  per=$(q "max(container_cpu_cfs_periods_total{name=\"k6-$TESTID\"})" "$VAL_END")
+  THR=$(awk -v t="$thr" -v p="$per" 'BEGIN{ if (t ~ /^[0-9.eE+-]+$/ && p ~ /^[0-9.eE+-]+$/ && p > 0) printf "%.4f", t/p; else print "n/a" }')
+else THR_WHY="Prometheus was not reachable"; fi
+[[ $THR != n/a ]] && awk -v s="$THR" -v m="$K6_THROTTLE_MAX" 'BEGIN{exit !(s>m)}' \
+  && REASONS+=("k6 was CPU-throttled in $(awk -v s="$THR" 'BEGIN{printf "%.1f", s*100}')% of its periods before the knee (> $K6_THROTTLE_MAX)")
 awk -v d="$DROPPED_PRE" 'BEGIN{exit !(d>0)}' && REASONS+=("k6 dropped $(num "$DROPPED_PRE") iterations before the knee")
 [[ $MIN_IDLE != n/a ]] && awk -v i="$MIN_IDLE" 'BEGIN{exit !(i<15)}' && REASONS+=("Colima VM idle fell to ${MIN_IDLE}% (< 15%) before the knee")
 S=$RESULTS/$TESTID.json
@@ -143,17 +168,19 @@ LIMITS=$(for c in postgres link-service edge; do
   docker inspect "url-shortener-$c-1" --format '{{.Name}} cpus={{.HostConfig.NanoCpus}} mem={{.HostConfig.Memory}}' 2>/dev/null \
     | awk '{split($2,a,"=");split($3,b,"="); printf "%s %s cpu / %d MiB; ", substr($1,2), a[2]/1e9, b[2]/1048576}'; done)
 IMAGES=$(docker compose -p url-shortener ps --format '{{.Service}}={{.Image}}' | grep -E '^(postgres|link-service|edge)=' | tr '\n' ' ')
-COLIMA=$(colima list | awk 'NR==2 {print $4" CPU, "$5" RAM, "$3}')
+COLIMA=$(colima list 2>/dev/null | awk -v p="$COLIMA_PROFILE" '$1==p {print p": "$4" CPU, "$5" RAM, "$3}' || true)
+COLIMA=${COLIMA:-"$COLIMA_PROFILE: n/a (not in colima list)"}
 {
 cat <<EOF
 
 ## $TESTID
 
-- **Date (UTC):** $(date -u -r "$START" '+%Y-%m-%d %H:%M:%S') to $(date -u -r "$END" '+%H:%M:%S'); train: local @ $(git -C "$ROOT" rev-parse --short HEAD)$([[ -n $(git -C "$ROOT" status --porcelain -- . ':!docs/load') ]] && echo -dirty)${EDGE_CONF:+ (EDGE_CONF=${EDGE_CONF#"$ROOT"/})}; test: \`$TEST\`${K6_SCALE:+ (K6_SCALE=$K6_SCALE)}
+- **Date (UTC):** $(date -u -r "$START" '+%Y-%m-%d %H:%M:%S') to $(date -u -r "$END" '+%H:%M:%S'); train: $TRAIN @ $(git -C "$ROOT" rev-parse --short HEAD)$([[ -n $(git -C "$ROOT" status --porcelain -- . ':!docs/load') ]] && echo -dirty)${EDGE_CONF:+ (EDGE_CONF=${EDGE_CONF#"$ROOT"/})}; test: \`$TEST\`${K6_SCALE:+ (K6_SCALE=$K6_SCALE)}
 - **Verdict:** $VERDICT
 - **Limits:** ${LIMITS}k6 $K6_CPUS cpu / 2 GiB; Colima $COLIMA; images: $IMAGES
 - **k6 summary:** achieved $(num "$ACH") req/s (whole run), p50 $(num "$P50") ms, p95 $(num "$P95") ms, p99 $(num "$P99") ms, errors $(awk -v e="$ERR" 'BEGIN{printf "%.2f", e*100}')%, dropped iterations $DROP, k6 exit code $K6_RC
 - **Min Colima VM idle before the knee:** ${MIN_IDLE}%; **dropped before the knee:** $(num "$DROPPED_PRE")
+- **k6 CPU throttling before the knee** (\`container_cpu_cfs_throttled_periods_total / container_cpu_cfs_periods_total\`, INVALID above $K6_THROTTLE_MAX): $([[ $THR == n/a ]] && echo "n/a ($THR_WHY)" || awk -v s="$THR" 'BEGIN{printf "%.1f%%", s*100}')
 EOF
 [[ -n $NOTE ]] && echo "- **Note:** $NOTE"
 [[ -n $SNAP_NOTE ]] && echo "- **Note:** $SNAP_NOTE (check the Grafana link, the run data is in Prometheus)"
