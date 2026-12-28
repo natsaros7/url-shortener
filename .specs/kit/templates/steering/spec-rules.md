@@ -58,7 +58,7 @@ Pull the main branch before asserting code facts. Cite `path:line`. Never assume
 
    <!-- Optional `| Runs on |` column: backticked globs per row (`src/*` `pom.xml`). `gates.py --scope REF` then runs a row
         only when a path changed since REF matches one of its globs; an empty cell runs the row always. A path no glob
-        claims, or a change to this file or to the kit's gates.py, tiers.py or spec_lint.py, runs every row. -->
+        claims, or a change to this file or to the kit's gates.py, gates_head.py, tiers.py or spec_lint.py, runs every row. -->
    <!-- Where endpoint security scans every process launch, wrap heavy rows in `docker run --rm --memory 2g -v "$PWD":/src:ro <image>`
         and copy /src to the container's /tmp first. Colima and similar runtimes share only $HOME: a clone elsewhere mounts empty. -->
 

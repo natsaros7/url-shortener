@@ -17,6 +17,9 @@ fenced code count for nothing, as in ready.py. Run it from a trusted copy of the
 block: S = gates.scope of the paths changed from `git merge-base baseRefOid head` to the head under the Gates table at
 baseRefOid (never the head's); a row in S must still pass, one outside it may read `skipped (out of scope)`. No merge
 base, or any git failure, is exit 2. The PASS line names `scoped: <k> of <m> rows`.
+Without --scoped (a PR into the default branch), a scoped block passes only for a docs-only diff: baseRefOid's
+spec-kit.json lists `gates_docs_rows` and every row S holds is one of them (#656). Any doubt needs every row, as above.
+The PASS line then names `docs only: <k> of <m> rows`.
 It passes when the gates hold at the head, and the reviewed SHA is the head too or every commit after it is a clean
 merge of the base: the walk along first parents from the head reaches the reviewed commit through merge commits only,
 each with a second parent in baseRefOid and a tree that is exactly what `git merge-tree` makes of its two parents (no
@@ -66,6 +69,19 @@ def reviewed_sha(text):
     return None, "no `- reviewed at: <sha>` item in the ### Review block"
 
 
+def docs_need(specs, rows, base_oid, head, rel):
+    """The rows a docs-only diff needs, when the base's spec-kit.json lists gates_docs_rows and every row the diff needs
+    (scoped_need, the base's table) is one of them; else None, so every row must pass. Any doubt is None."""
+    try:
+        docs = json.loads(tiers.profile_at(specs.parent, base_oid, specs.name + "/spec-kit.json") or "{}").get("gates_docs_rows")
+        need = ready.scoped_need(specs.parent, rows, base_oid, head, rel) if docs else None
+    except (ValueError, AttributeError):  # bad JSON, not an object, no merge base, a git failure
+        return None
+    if isinstance(docs, list) and need is not None and all(l.split()[0] in docs for l in need):
+        return need
+    return None
+
+
 def check(pr, repo, specs, scoped=False):
     """(True, why) or (False, why)."""
     _, out = run(["gh", "pr", "view", str(pr), "--json", "body,headRefOid,baseRefName,baseRefOid", *repo])
@@ -85,12 +101,14 @@ def check(pr, repo, specs, scoped=False):
         raise Fail("%s at %s: %s" % (rel, s(base_oid), e))
     if not rows:
         raise Fail("no Gates table in %s at the base %s" % (rel, s(base_oid)))
-    need = None
+    need, how = None, "scoped"
     if scoped:  # the base's table and globs: a head that narrows a row's globs cannot narrow its own check
         try:
             need = ready.scoped_need(specs.parent, rows, base_oid, head, rel)
         except ValueError as e:  # no merge base or a git failure: exit 2, refused
             raise Fail(str(e))
+    else:
+        need, how = docs_need(specs, rows, base_oid, head, rel), "docs only"
     g = ready.check_gates(text, [r[0] for r in rows], head, True, need=need)
     if not g["ok"]:
         return False, "the ### Gates block does not hold at the head %s: %s" % (s(head), "; ".join(g["problems"]))
@@ -98,7 +116,7 @@ def check(pr, repo, specs, scoped=False):
     if sha is None:
         return False, note
     reviewed = commit(sha, "the reviewed SHA")
-    merge = ("; scoped: %d of %d rows" % (len(need), len(rows)) if scoped else "") + (
+    merge = ("; %s: %d of %d rows" % (how, len(need), len(rows)) if need is not None else "") + (
         "; merge it with: gh pr merge %d --match-head-commit %s" % (pr, head))
     if reviewed == head:
         return True, "reviewed and gated at the head %s%s%s" % (head, note, merge)

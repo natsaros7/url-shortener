@@ -36,7 +36,7 @@ Keep the line fed and moving toward the approved goal, so the maintainer gets fi
 ## Until the code lands
 
 Code covers part of this playbook. `orchestrator/organize.py` (in the specter repo, not installed) carries one card at a time, the one the maintainer labelled
-`specter:pick`: the spec station writes the spec PR, the maintainer merges it, each task runs and its PR is merged into
+`specter:pick`: the spec station writes the spec PR, the maintainer merges it (approve), sends it back with a "Request changes" review (a revision on the same PR, at most two) or closes it (stop), each task runs and its PR is merged into
 `orch/<feature>/integration` at the bar, and a draft story PR is opened and filled (sections 3, 4, 6 and the cost) with the
 retro numbers posted as one comment. Story start and story end are the operations seat's, in code too: a floor preflight on
 every call, a card or spec naming only guarded paths refused before any spend, and at story end the ended runs cleaned up and

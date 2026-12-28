@@ -89,7 +89,7 @@ context, requirements, steps, constraints, verification, deliverables, and the p
 ## 6. Gate
 
 ```bash
-python3 .specs/kit/scripts/spec_lint.py <feature-folder>
+python3 .specs/kit/scripts/spec_lint.py <feature>     # its name, or its folder's path
 ```
 
 Then render the page and put a screenshot of it in the PR's **Evidence**:

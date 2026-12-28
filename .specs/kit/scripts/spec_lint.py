@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Script gate for the spec layer. Structural only: no AI and no network. Python 3.8+, stdlib only.
 
-Usage: python3 .specs/kit/scripts/spec_lint.py [--specs DIR] [--json] [feature-dir-name ...]
+Usage: python3 .specs/kit/scripts/spec_lint.py [--specs DIR] [--json] [feature ...]   a name, or its folder's path
        python3 .specs/kit/scripts/spec_lint.py [--specs DIR] [--json] --cites    check citations only
        python3 .specs/kit/scripts/spec_lint.py --members-root DIR   where a platform's member repos are checked out; --members (platform root, no --cites or names) lints it, then each member
        python3 .specs/kit/scripts/spec_lint.py --hash-term <word>               digest to add to denylist_sha256
@@ -150,14 +150,14 @@ def load_config(specs):
     cap = config["steering_max_lines"]
     if cap is not None and (isinstance(cap, bool) or not isinstance(cap, int) or cap < 0):
         sys.exit("spec-kit.json: steering_max_lines must be a non-negative integer or null, got " + json.dumps(cap))
-    deny, dec = config["denylist_sha256"], config["decisions"]
-    if not isinstance(deny, list) or not all(isinstance(d, str) for d in deny):
-        sys.exit("spec-kit.json: denylist_sha256 must be a list of hex digests, got " + json.dumps(deny))
+    for key, what in (("denylist_sha256", "hex digests"), ("cite_docs", "globs"), ("cite_ignore_globs", "globs")):
+        if not isinstance(config[key], list) or not all(isinstance(g, str) for g in config[key]):  # a string reads per character
+            sys.exit("spec-kit.json: %s must be a list of %s, got %s" % (key, what, json.dumps(config[key])))
     if config["unresolved_req"] not in ("warn", "off"):
         sys.exit('spec-kit.json: unresolved_req must be "warn" or "off", got ' + json.dumps(config["unresolved_req"]))
-    if not isinstance(dec, dict):
-        sys.exit("spec-kit.json: decisions must be an object, got " + json.dumps(dec))
-    dec = config["decisions"] = dict({"file": "steering/decisions.md", "backlinks": False, "enabled": True}, **dec)
+    if not isinstance(config["decisions"], dict):
+        sys.exit("spec-kit.json: decisions must be an object, got " + json.dumps(config["decisions"]))
+    dec = config["decisions"] = dict({"file": "steering/decisions.md", "backlinks": False, "enabled": True}, **config["decisions"])
     unknown = sorted(set(dec) - {"file", "backlinks", "enabled"})
     if unknown:
         sys.exit("spec-kit.json: decisions has unknown key(s) " + ", ".join(unknown) + " (known: file, backlinks, enabled)")
@@ -633,18 +633,18 @@ def drift_rows(specs, max_age):
     return rows
 
 
+def feature_name(specs, arg):  # a feature by name, or by its folder's path from the cwd or .specs/ (`.specs/features/x/`; #541)
+    return next((c.name for c in ((specs / arg).resolve(), Path(arg).resolve()) if c.parent == (specs / "features").resolve()), arg)
+
+
 def lint_all(specs, names=(), members_root=None):
     # shortcut: 96 lines, mixed jobs, over hygiene's 80; v110 task 19 (#191, deferred) splits it
     config = load_config(specs)
     features_dir = specs / "features"
     trace_path = specs / "system" / "traceability.md"
     traceability = trace_path.read_text() if trace_path.exists() else None
-    if names:
-        targets = [features_dir / n for n in names]
-    elif features_dir.is_dir():
-        targets = sorted(p for p in features_dir.iterdir() if p.is_dir())
-    else:
-        targets = []
+    targets = [features_dir / feature_name(specs, n) for n in names] or (
+        sorted(p for p in features_dir.iterdir() if p.is_dir()) if features_dir.is_dir() else [])
     defined_re = re.compile(r"\[(" + config["req_id_pattern"] + r")\]")
     domain_reqs = frozenset(i for p in sorted(specs.glob("domains/*/requirements.md")) for i in defined_re.findall(p.read_text()))
     member_ids, unchecked, member_fails = {}, [], []
@@ -842,7 +842,7 @@ def cites(specs):
         return None, "ambiguous (use the repo-relative path): " + ", ".join(hits[:3]) if hits else "no such file"
     docs = [md for md in sorted(specs.rglob("*.md")) if not skipped(md.relative_to(specs))]
     checked = [root / f for f in files if any(fnmatch.fnmatch(f, g) for g in config["cite_docs"]) and (root / f).is_file()]
-    checked = [md for md in dict.fromkeys(checked) if md not in docs]
+    checked = [md for md in checked if md not in docs]  # a doc two globs match is listed once already
     for md in docs + checked:
         text = FENCE.sub("", md.read_text())
         pinned += len(PINNED.findall(text))
