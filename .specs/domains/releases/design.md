@@ -69,7 +69,7 @@ Colima only (`scripts/load.sh:2`). The measured VM sizes are in `releases/README
 
 - smoke.sh ignores STAGE and the train job passes no `train.env`: system D2.
 - Third-party images in trains are mutable tags: system D4.
-- Root `pom.xml` bumps never release an image: system D6.
+- Root `pom.xml` bumps: a guard test fails until a `fix(deps)` marker commit lands (not automatic; commit type unchecked): system D6.
 - CI runs only G1: system D8.
 - cAdvisor is root-equivalent on the Docker host; local observability profile only, a recorded shortcut
   (`releases/compose.template.yml:122`).
