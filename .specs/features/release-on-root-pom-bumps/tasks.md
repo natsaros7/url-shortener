@@ -5,4 +5,4 @@ Deploy impact: CI (G1 / `ci.yml`): any PR that changes the root `pom.xml` fails 
 - [x] 1 **Marker file and its guard test.** Add `services/link-service/parent-pom.sha256` and `ParentPomMarkerTest` per design Task 1 — [REQ-RRB-01] [REQ-RRB-02] [REQ-RRB-04]
 - [x] 2 **Maven bumps commit as fix(deps).** Add the `commit-message` block to the maven entry of `.github/dependabot.yml` per design Task 2 — [REQ-RRB-03] [REQ-RRB-04]
 - [x] 3 **Spec sync: D6 and releases domain.** Mark D6 mitigated and update the releases domain spec per design Task 3 · after: 1, 2 — [REQ-RRB-05]
-- [ ] 4 **Story PR.** Open the story PR with the `### Behaviour`, `### Where to look`, `### Gates` and `### Review` blocks and the `Deploy impact:` line above · after: 1, 2, 3 — [REQ-RRB-01] [REQ-RRB-02] [REQ-RRB-03] [REQ-RRB-04] [REQ-RRB-05]
+- [x] 4 **Story PR.** Open the story PR with the `### Behaviour`, `### Where to look`, `### Gates` and `### Review` blocks and the `Deploy impact:` line above · after: 1, 2, 3 — [REQ-RRB-01] [REQ-RRB-02] [REQ-RRB-03] [REQ-RRB-04] [REQ-RRB-05]

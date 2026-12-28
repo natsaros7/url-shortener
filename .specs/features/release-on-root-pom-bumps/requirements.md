@@ -1,6 +1,6 @@
 # release-on-root-pom-bumps Release link-service when root pom bumps land — Requirements
 
-Status: In progress
+Status: Done 2026-12-28 (natsaros7/url-shortener#91)
 
 Tracker: none (backlog card; source: final v1 review I1, Drift D6). Branch `fix/release-on-root-pom-bumps`. Size S.
 

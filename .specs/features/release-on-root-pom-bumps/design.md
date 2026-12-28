@@ -32,10 +32,10 @@ release-please counts a commit toward `services/link-service` only when a change
 flowchart LR
   A[root pom.xml changes] --> T{ParentPomMarkerTest: hash = marker?}
   T -->|no| R[G1 / ci.yml red: message gives the command]
-  R --> M[commit parent-pom.sha256 as fix(deps)]
+  R --> M["commit parent-pom.sha256 as fix(deps)"]
   M --> T
   T -->|yes| G[merge]
-  G -->|fix(deps) commit under services/link-service| B[link-service release PR]
+  G -->|"fix(deps) commit under services/link-service"| B[link-service release PR]
   B -->|merged| C[image push] --> D[train PR]
 ```
 
