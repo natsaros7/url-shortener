@@ -1,19 +1,41 @@
 # release-on-root-pom-bumps Release link-service when root pom bumps land — Design
 
-Low risk at runtime (config only, no code), but it changes release cadence: critical-tier paths (`release-please-config.json`, `.github/*`, `.specs/steering/autonomy.md` line 22), so a deep review and a human approval.
+Low risk at runtime (a test-only Java class, a marker file, one Dependabot block; nothing in `src/main`), but it changes how root pom edits merge and how often link-service releases: critical-tier paths (`.github/*`, `.specs/steering/autonomy.md` line 22), so a deep review and a human approval.
 
-## Approach ([REQ-RRB-01] [REQ-RRB-02] [REQ-RRB-03] [REQ-RRB-04])
+## Approach ([REQ-RRB-01] [REQ-RRB-02] [REQ-RRB-03] [REQ-RRB-04] [REQ-RRB-05])
+
+release-please counts a commit toward `services/link-service` only when a changed file is under that folder (`release-please-config.json`, lines 4-9 at `0d5a259464ec`), and it has no option to add a path outside it. So instead of teaching release-please about the root pom, the build refuses a root pom change until a file under `services/link-service/` changes with it. That second change, committed as `fix(deps)`, is what release-please releases on.
 
 | Where | What |
 |---|---|
-| `release-please-config.json`, package `services/link-service` | Add `"additional-paths": ["pom.xml"]` ([REQ-RRB-01]). release-please's manifest config schema defines `additional-paths` per package ("paths of commits to be additionally included in this package's release"); the action pinned in `.github/workflows/release-please.yml` (line 20 at `0d5a259464ec`, v5.0.2) runs a release-please version that has it. The Builder checks the key's spelling against the release-please `schemas/config.json` of that version and says so in its report. |
-| `.github/dependabot.yml`, the `maven` entry only (option a of Q2) | Add `commit-message: { prefix: "fix", include: "scope" }`, so the commit reads `fix(deps): bump …` and release-please cuts a patch release ([REQ-RRB-02]). Other entries unchanged ([REQ-RRB-03]). |
-| `.specs/system/data-flows.md` row D6; `.specs/domains/releases/design.md` the D6 bullet (line 72 at `0d5a259464ec`); `.specs/domains/releases/requirements.md` REQ-REL-07, REQ-REL-11 | Spec sync ([REQ-RRB-04]). |
+| `services/link-service/parent-pom.sha256` (new) | One line: the SHA-256 of the root `pom.xml`, 64 lowercase hex characters, then a newline ([REQ-RRB-01]). Outside `src/main`, so it is not packaged. The Builder computes it from the root `pom.xml` at the story's base (`sha256sum pom.xml`); the story does not edit `pom.xml`. `.gitattributes` (line 1 at `0d5a259464ec`, `* text=auto eol=lf`) makes the checked-out bytes the same on every OS, so the raw-byte hash is stable. |
+| `services/link-service/src/test/java/org/poc/urlshortener/link/ParentPomMarkerTest.java` (new) | A JUnit 5 + AssertJ unit test (the name ends in `Test`, so surefire runs it under G1: root `pom.xml`, lines 88-95 at `0d5a259464ec`; `ci.yml` runs the same command, lines 28-29 at `0d5a259464ec`) ([REQ-RRB-02]). Details below. |
+| `.github/dependabot.yml`, the `maven` entry only (Q2, option a) | Add `commit-message: { prefix: "fix", include: "scope" }`, so the bump commits as `fix(deps): bump …` ([REQ-RRB-03]). For a root pom bump the bump commit alone still does not release (its file is outside the package); the marker commit does. For a bump of `services/link-service/pom.xml` the bump commit itself now releases. Other entries unchanged ([REQ-RRB-04]). |
+| `.specs/system/data-flows.md` row D6; `.specs/domains/releases/design.md` the D6 bullet (line 72 at `0d5a259464ec`); `.specs/domains/releases/requirements.md` REQ-REL-07 (line 21), REQ-REL-11 (line 25) | Spec sync ([REQ-RRB-05]). |
+
+**The test, in detail.**
+
+- Paths: surefire runs with the module folder as working directory (its default; the root pom sets no `workingDirectory`, lines 88-100 at `0d5a259464ec`). The root pom is `Path.of(System.getProperty("user.dir")).resolve("../../pom.xml").normalize()`, the marker is `Path.of(System.getProperty("user.dir")).resolve("parent-pom.sha256")`. A missing file fails the test with a message naming the path it looked for.
+- Hash: `java.security.MessageDigest.getInstance("SHA-256")` over the file's raw bytes, `java.util.HexFormat.of().formatHex(...)` for lowercase hex. The marker is read with `Files.readString` and `strip()`ped. JDK only; no new dependency.
+- Shape: one package-private static method, `static Optional<String> mismatch(byte[] pom, String marker)`, returns empty when the hash of `pom` equals the stripped marker, otherwise the failure message. The tests call it with in-memory input, and one test calls it with the two real files.
+- Message (exact content, wording may vary): the expected and found hashes; that the root `pom.xml` changed and link-service is not marked for release; the command, run from the repo root: `sha256sum pom.xml | cut -d' ' -f1 > services/link-service/parent-pom.sha256` (macOS: `shasum -a 256` in place of `sha256sum`); and to commit that file as `fix(deps): release link-service for root pom change`, or as `chore: …` when the root pom edit needs no release.
+- Test methods (names follow the module's `should_<x>_when_<y>` style, e.g. `services/link-service/src/test/java/org/poc/urlshortener/link/domain/Base62Test.java`, lines 13-26 at `0d5a259464ec`):
+  - `should_pass_when_markerMatchesPom`: marker = hash of the bytes → empty.
+  - `should_fail_when_pomChanged`: marker = hash of bytes A, pom = bytes B → present, and the message contains `sha256sum pom.xml`, `services/link-service/parent-pom.sha256` and `fix(deps)`.
+  - `should_fail_when_markerStale`: pom = bytes A, marker = a different valid 64-hex value → present, same message checks.
+  - `should_matchRootPom_when_readingRepoFiles`: the real files → empty; on failure the assertion shows the message (`assertThat(result).as(result.orElse("")).isEmpty()` or equivalent).
+- `ArchitectureTest.java` is not touched; it imports production classes only (`DoNotIncludeTests`, line 17 at `0d5a259464ec`), so a new test class does not affect its rules.
+
+**Commit type, the rule the test cannot enforce.** This repo uses merge commits, so release-please reads each commit with its own files: the commit that changes `parent-pom.sha256` must itself be `fix(deps): …`. A bump squashed together with its marker also works when the PR title is `fix(deps): …`. A root pom edit that needs no release updates the marker in a `chore: …` commit. On a Dependabot root pom PR, CI fails until someone pushes the marker commit to that branch.
 
 ```mermaid
 flowchart LR
-  A[Dependabot Maven bump] -->|today: build(deps), root pom.xml| X[no release]
-  A -->|after: fix(deps), pom.xml in additional-paths| B[link-service release PR]
+  A[root pom.xml changes] --> T{ParentPomMarkerTest: hash = marker?}
+  T -->|no| R[G1 / ci.yml red: message gives the command]
+  R --> M[commit parent-pom.sha256 as fix(deps)]
+  M --> T
+  T -->|yes| G[merge]
+  G -->|fix(deps) commit under services/link-service| B[link-service release PR]
   B -->|merged| C[image push] --> D[train PR]
 ```
 
@@ -21,28 +43,28 @@ flowchart LR
 
 ### Task 1
 
-DECISION: how a Maven bump becomes a releasable commit (Q2). No files; the maintainer's pick is recorded in this file's Q2 by the spec owner.
+Marker file and the test that guards it.
+
+- **Touches:** `services/link-service/parent-pom.sha256`, `services/link-service/src/test/java/org/poc/urlshortener/link/ParentPomMarkerTest.java`
+- Acceptance: the marker holds the root pom's SHA-256 (one 64-hex line); the test class follows "The test, in detail" above, with the four methods named there; imports only `java.*`, JUnit 5 and AssertJ; no `pom.xml` and no `ArchitectureTest.java` change ([REQ-RRB-01], [REQ-RRB-02], [REQ-RRB-04]). Gate: G1.
 
 ### Task 2
 
-Count the root pom for link-service.
+Maven bumps commit as `fix(deps)`.
 
-- **Touches:** `release-please-config.json`
-- Acceptance: the `services/link-service` package gains `"additional-paths": ["pom.xml"]`; no other key changes; the file stays valid JSON ([REQ-RRB-01], [REQ-RRB-03]). Gate: G1.
+- **Touches:** `.github/dependabot.yml`
+- Acceptance: the `maven` entry gains `commit-message` with `prefix: "fix"` and `include: "scope"`; the `github-actions`, `docker` and `docker-compose` entries are unchanged ([REQ-RRB-03], [REQ-RRB-04]). Gate: G1.
 
 ### Task 3
 
-Make Maven bumps releasable, per the Q2 decision.
-
-- **Touches:** `.github/dependabot.yml`
-- Acceptance (option a): the `maven` entry gains `commit-message` with `prefix: "fix"` and `include: "scope"`; the `github-actions`, `docker` and `docker-compose` entries are unchanged ([REQ-RRB-02], [REQ-RRB-03]). Gate: G1. If the maintainer picks b, this task is re-cut by the Planner to touch `release-please-config.json` instead, before dispatch.
-
-### Task 4
-
-Spec sync: close drift D6.
+Spec sync: D6 and the releases domain.
 
 - **Touches:** `.specs/system/data-flows.md`, `.specs/domains/releases/design.md`, `.specs/domains/releases/requirements.md`
-- Acceptance: D6 row marked **RESOLVED <merge date>** with one line on the fix, row kept; the releases design's D6 bullet replaced by one line saying root `pom.xml` Maven bumps release link-service; REQ-REL-07 evidence adds `release-please-config.json` `additional-paths`, REQ-REL-11 says Maven bumps commit as `fix(deps)`; `python3 .specs/kit/scripts/spec_lint.py` exits 0 ([REQ-RRB-04]).
+- Acceptance ([REQ-RRB-05]):
+  - D6 row kept, severity 🟡, its Spec column opens with **MITIGATED <merge date>.** and says: a root `pom.xml` change fails G1 and CI (`ParentPomMarkerTest`) until `services/link-service/parent-pom.sha256` is updated; that commit, as `fix(deps)`, releases link-service; the release is not automatic; the test cannot check the marker commit's type.
+  - The D6 bullet in the releases design (line 72 at `0d5a259464ec`) replaced by one line saying the same in short, still pointing to system D6.
+  - REQ-REL-07 evidence adds `services/link-service/src/test/java/org/poc/urlshortener/link/ParentPomMarkerTest.java` and `services/link-service/parent-pom.sha256`; REQ-REL-11 evidence notes the Maven entry's `commit-message` (`fix(deps)`), with the line range of `.github/dependabot.yml` updated.
+  - `python3 .specs/kit/scripts/spec_lint.py` exits 0.
 
 ## Trade-offs
 
@@ -50,39 +72,43 @@ Spec sync: close drift D6.
 
 | Option | Gains | Costs | Ops impact (monitoring, debugging, rollback) | Why not |
 |---|---|---|---|---|
-| **`additional-paths: ["pom.xml"]` plus `fix(deps)` for Maven bumps** | Every Maven bump (root or link-service pom) gives a patch release, image and train with no human step; two small config edits | A release (image build, train PR) per merged weekly Maven group; any `fix`/`feat` commit to the root pom also releases link-service | More release PRs and train PRs to merge; each is visible in Actions. Rollback: revert the two edits; tags already made stay | — |
+| **Marker file + unit test + `fix(deps)` Dependabot prefix** (chosen by the maintainer) | A root pom bump can no longer merge silently; the failing test says exactly what to do; small, JDK only, no workflow change | One extra commit on every root pom change, including Dependabot PRs (pushing to a Dependabot branch stops Dependabot rebasing it); the test cannot check the marker commit's type, so a `chore` marker on a security bump still skips the release | A red G1/CI on root pom PRs until the marker lands, with the fix in the message. One release, image and train per merged Maven group. Rollback: revert the commit; tags already made stay | — |
 | Do nothing | No work, no extra releases | A Boot security bump sits on main and never reaches an image (D6 stays 🔴) | None | Leaves a security hazard the v1 review flagged |
-| Path only (`additional-paths`, no commit-type change) | One edit | `build(deps)` commits stay non-releasable, so D6 is not closed | None | Does not fix the hazard on its own |
-| `exclude-paths` / a root `.` package | Would watch the whole repo | Releases link-service on doc, spec and script edits too | Noisy releases | Far wider than needed |
+| `additional-paths: ["pom.xml"]` in `release-please-config.json` | Would be automatic, one line | The option does not exist in the action pinned at v5.0.2 (only an open upstream proposal, googleapis/release-please#2534); the key would be ignored while every gate passed | A silent no-op: D6 would look closed and stay open | Does not exist |
+| Move the Boot parent and shared versions into `services/link-service/pom.xml` | Automatic: every bump is a file under the package | A larger restructuring of the poms; overlaps the v2 Redis branch | Bigger diff to review and revert | Too large now; look again after v2 (follow-up card) |
+| A written rule only ("after a root pom bump, add a `fix(deps)` commit") | No code | Relies on memory, which is how D6 arose | None until it is forgotten | Nothing enforces it |
+| A release-please package for `.` | Would watch the root pom | Releases on doc, spec and script edits too | Noisy releases | Far wider than needed |
 
-**Fit:** closes a 🔴 release-pipeline hazard so security bumps ship · verdict: prio
+**Fit:** turns a silent 🔴 release-pipeline hazard into a loud, guided build failure · verdict: prio
 
-**Reversibility and future look:** two-way door. Both edits are config read on the next push to main; reverting them restores today's behaviour. When v3 adds more services, each package that inherits the root pom needs the same `additional-paths` line.
+**Reversibility and future look:** two-way door. Deleting the test and the marker and reverting the Dependabot block restores today's behaviour. When v3 adds more services that inherit the root pom, each needs its own marker and test, or the follow-up that moves shared versions into the service poms.
 
 ## Decisions
 
-### Q1 How does the root pom count toward link-service?
-The card names this option. The only per-package path option that adds one file is `additional-paths`; a root package would release on every edit. Planner's call (two-way door inside the card's scope).
-- a: `additional-paths: ["pom.xml"]` on the link-service package — exactly the root pom, nothing else
-- b: a release-please package for `.` — catches the root pom but also docs, specs and scripts
+### Q1 How does a root pom change reach link-service's release?
+release-please only counts files under the package (`release-please-config.json`, lines 4-9 at `0d5a259464ec`), and has no path option for outside files.
+- a: a marker file under `services/link-service/` guarded by a unit test, committed as `fix(deps)` — small and enforced, but one extra commit per root pom change and the commit type is unchecked
+- b: move the Boot parent and shared versions into link-service's pom — automatic, but larger and overlaps the v2 Redis branch
+- c: a written rule only — no code, but relies on memory
 - recommended: a
-- decided: a 2026-12-28 Planner (spec station, two-way door)
+- decided: a 2026-12-28 maintainer (spec review)
 
 ### Q2 How does a Maven bump become a releasable commit?
-Path coverage alone does not help: release-please hides `build` commits. The choice sets how often link-service releases, which is the maintainer's.
-- a: Dependabot `commit-message: prefix fix, include scope` on the maven entry — `fix(deps)` patch release per bump group, automatic; one release per weekly group
-- b: release-please `changelog-sections` making `build` visible — no Dependabot change, but every `build` commit (wrapper, plugin tweaks by hand) in the watched paths releases too
-- c: a by-hand convention (the maintainer adds a `Release-As:` footer or a `fix(deps)` commit after a security bump) — no config, no extra releases, but relies on memory, which is how D6 arose
+- a: Dependabot `commit-message: prefix fix, include scope` on the maven entry — `fix(deps)` per bump group; also makes direct bumps of `services/link-service/pom.xml` release
+- b: release-please `changelog-sections` making `build` visible — every hand-made `build` commit releases too
+- c: a by-hand convention only — relies on memory
 - recommended: a
+- decided: a 2026-12-28 maintainer (spec review)
 
 ## Tests
 
-- No code changes, so no new unit test. G1 must stay green (the build does not read these files). The reviewer checks the diffs against the Acceptance lines above: valid JSON, only the named keys added, other Dependabot entries untouched.
-- The real behaviour (a bump opening a release PR) shows only on main; see Out of scope in requirements.md.
+- New: `ParentPomMarkerTest` (Task 1), run by G1 and `ci.yml`. It proves both directions on in-memory input (red on a changed pom, red on a stale marker, green on a match) and checks the real files. The reviewer reads the four methods in the diff; G1 green at the story tip shows the committed marker matches.
+- `.github/dependabot.yml` and the spec files are not read by the build; the reviewer checks their diffs against the Acceptance lines above.
+- The real behaviour (a bump plus marker commit opening a release PR) shows only on main; see Out of scope in requirements.md.
 
 ## Rollout / rollback
 
-Live on the next push to main after merge: release-please reads its config and Dependabot its file then. The next weekly Maven group arrives as `fix(deps)` and, once merged, opens a link-service release PR. Rollback: revert the commit; nothing else to undo.
+The test is live in CI on the next PR after merge: any PR that changes the root `pom.xml` without the marker fails G1. Dependabot reads its file on the next push to main; the next weekly Maven group arrives as `fix(deps)`, fails CI if it touches the root pom, and passes once the marker commit is pushed to its branch. Merging it opens a link-service release PR. Rollback: revert the commit; nothing else to undo.
 
 ## Spec and doc impact
 
