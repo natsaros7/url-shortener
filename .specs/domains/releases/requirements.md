@@ -18,11 +18,11 @@ What the delivery and measurement tooling does today, with evidence. Source: des
 
 | ID | Capability | Evidence |
 |---|---|---|
-| [REQ-REL-07] | Each component has its own version and changelog from Conventional Commits; a merged release PR tags `<component>-v<semver>` | `release-please-config.json:1-11`, `.github/workflows/release-please.yml:8-22` |
+| [REQ-REL-07] | Each component has its own version and changelog from Conventional Commits; a merged release PR tags `<component>-v<semver>` | `release-please-config.json:1-11`, `.github/workflows/release-please.yml:8-22`, `services/link-service/src/test/java/org/poc/urlshortener/link/ParentPomMarkerTest.java`, `services/link-service/parent-pom.sha256` |
 | [REQ-REL-08] | A link-service release builds and pushes a multi-arch image (amd64, arm64) to GHCR and never overwrites an existing tag | `.github/workflows/release-please.yml:24-67` |
 | [REQ-REL-09] | After an image push, a train `releases/<YYYY.MM.N>/` is cut with the released versions, a compose copy and an edge copy, smoke-tested in CI, and proposed as a PR | `scripts/cut-train.sh:5-15`, `.github/workflows/train.yml:25-56`, `.github/workflows/release-please.yml:69-75` |
 | [REQ-REL-10] | CI builds and verifies (G1) every PR and every push to main, and keeps test reports when it fails | `.github/workflows/ci.yml:3-38` |
-| [REQ-REL-11] | Dependabot proposes weekly grouped minor/patch bumps for Maven, Actions, the link-service base image (no Java majors) and the compose template | `.github/dependabot.yml:1-45` |
+| [REQ-REL-11] | Dependabot proposes weekly grouped minor/patch bumps for Maven, Actions, the link-service base image (no Java majors) and the compose template | `.github/dependabot.yml:1-48`; the Maven entry's `commit-message` (`fix(deps)`) at `.github/dependabot.yml:7-9` |
 
 ## Measurement
 
