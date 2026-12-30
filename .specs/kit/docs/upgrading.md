@@ -21,6 +21,36 @@ Three line forms are machine-read; everything else is prose:
 - stub: docs/pipeline.md -> docs/review-loop.md#The stages of a change
 - stub: scripts/org_check.py -> docs/upgrading.md#0.15.0
 
+## 0.18.0
+
+No action and no stub. No `spec-kit.json` key is new.
+
+New in the kit: `convene.py`, the Board's tool. `convene.py brief` writes one brief per lens from a question file with
+2 or 3 options, and `convene.py call` counts the five answers: 4 of 5 for one option is the call. The Board card has the
+Lenses table it reads, and the escalate playbook's step 4 runs it.
+
+A task line in `tasks.md` may say `· after: none` before its ` — [REQ-…]` tail: it builds on no earlier task, so it is
+ready at once. A line with no `after:` still waits for every lower-numbered open task, as before.
+
+Fixed in the kit scripts: `guards.py` no longer hangs on a stop with `GUARDS_JOBS` above 1; `ready.py` no longer reads a
+review note that quotes a pattern such as `foo|bar` as a verdict row; `spec_lint.py` reads an escaped pipe in a table
+row the same way in every cell; `handover.py --shots` links evidence images through github.com, so they also show in a
+private repository's PR. `inspection.py follow-up --pr N,N` reads only the named PRs, for a story with no integration
+branch.
+
+The role cards and playbooks follow the factory: a red gate gets the Builder's one fix round, and the Planner's deep
+round is for review blockers; the Build manager's and the Board's cards say what runs in code.
+
+If the factory runs on your project (the orchestrator is not installed into projects, so this is on the factory's
+host): a config written for 0.17.0 loads as it is, and no run-config key was removed. Two keys it may already hold act
+differently. `max_agents` (before, only `plan` read it): above 1 the organizer now builds a story's ready tasks at once,
+and a task PR carries no tick; leave it at 1, the default, to keep one task at a time. `organize.story_usd`: it is
+checked before every agent run, and at the limit the story waits (exit 3, one comment) and goes on by itself when there
+is budget, where before it was held at the Board. Optional new keys are in `docs/factory-config.md`: `organize.final`,
+`organize.day_usd` and `organize.month_usd`, `organize.more_usd`, `organize.pick_label`, `organize.control_issue`,
+`box_refuses`. `onboard.py` now
+checks a repository's Actions settings; a repository onboarded before is not checked until `onboard.py` runs on it again.
+
 ## 0.17.0
 
 No action and no stub. A copy of `specter-auto-merge.yml` made before keeps

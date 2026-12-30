@@ -7,14 +7,14 @@ review independent and makes the feedback reach the implementer. Roles and decis
 flowchart LR
   W[Builder<br/>light tier] --> G{Gate<br/>script}
   G -- "red: round 1" --> W
-  G -- "red again: round 2" --> P[Deep fix round]
+  G -- "red again" --> H[Build manager, with both outputs]
   P --> G
   G -- green --> R[Inspector<br/>fresh context]
   R -- "complete blockers: round 1" --> W
   R -- "complete blockers: round 2" --> P
   R -- "clean, at the bar" --> C[Script merges into<br/>the integration branch]
   R -- "clean, none" --> A[ready.py --auto-merge job approves:<br/>platform auto-merge]
-  G -- "red after round 2" --> H[Build manager, with both outputs]
+  G -- "red after round 2" --> H
   R -- "blockers after round 2" --> I[Inspection manager, with both outputs]
 ```
 
@@ -49,7 +49,8 @@ flowchart LR
    advisories and the requirements' Out of scope into the story's one follow-up issue (a specter-run files it at story
    close; by hand, file its output with `track.py file`). **A task gets at most 2 fix rounds.** A round is one
    attempt to fix a red gate or the complete blockers of a review: round 1 is the Builder's retry, round 2 the
-   deep fix round with the spec, the diff and both outputs. A disputed finding goes to the Inspection manager. When
+   deep fix round with the spec, the diff and the review, for blockers the retry left. A gate still red after the
+   retry skips it: the task goes to the Build manager. A disputed finding goes to the Inspection manager. When
    round 2 ends with a red gate, the task goes to the Build manager; with a complete blocker, to the Inspection
    manager. Each gets both rounds' outputs (the gate output or the verdict table), never "the human", and no agent
    retries it until the manager acts. In a platform run in the container runtime, the seat of that manager answers it

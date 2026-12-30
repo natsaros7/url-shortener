@@ -56,6 +56,9 @@ Copy the template. Keep the sections in this order:
 
 - `- [ ] N **<bold lead>.** <imperative task> — [REQ-…]` (the lead is the task's one-line summary, 48 characters at most).
   Every task links at least one REQ. One task is roughly one reviewable diff.
+- `· after: N, N` before the ` — [REQ-…]` tail names the tasks whose change this one builds on; `· after: none` says it
+  builds on none. A task with neither waits for every lower-numbered open task, so only tasks that say `after:` can run
+  side by side.
 - On a platform root (`"layer": "platform"`) each task is `- [ ] N <repo>: <what> → <repo>/.specs/features/<f>/ · after: N — [REQ-…]`:
   one registry repo or `platform:` per task, a child feature or PR link, `after:` to existing tasks; cite member ids
   without brackets in `requirements.md`. The lint checks all of it.

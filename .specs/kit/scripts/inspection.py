@@ -7,7 +7,7 @@ Usage: python3 .specs/kit/scripts/inspection.py brief --specs DIR --range BASE..
                                                        [--since PREV --prev FILE] [--who WHO]
        python3 .specs/kit/scripts/inspection.py gates-line --review FILE --gates FILE
        python3 .specs/kit/scripts/inspection.py follow-up --repo OWNER/NAME --integration BRANCH --feature F
-                                                       --requirements FILE [--json]
+                                                       --requirements FILE [--pr N,N] [--json]
        Run brief from a trusted copy of the kit at the base: it labels with that copy's tiers.py and fills that copy's
        review-loop prompt, so a change cannot pick its own depth or brief. DIR is the .specs/ of the repo holding the range.
 
@@ -36,7 +36,8 @@ advisories(text): the table rows of severity advisory, as `Location: Evidence; F
 `### Advisories` heading (not one that says none), in document order; never Notes, never Blockers.
 
 follow-up reads the PRs merged into BRANCH with one paged REST list (`gh api --paginate`, so an App token works; one JSON
-array per page or one merged array both read), in merge order. From each body's fill region (the whole body when it has
+array per page or one merged array both read), in merge order; with --pr, only those PRs, each merged into BRANCH or
+exit 2 (a story whose task PRs go straight to the default branch). From each body's fill region (the whole body when it has
 no markers, or broken ones) it takes the advisories, drops a repeat (the same text with whitespace folded; the first PR
 keeps it) and tags each `[#N]`; then it adds the top-level bullets of FILE's Out of scope section. It prints the title, a
 blank line and the body (--json: {"title", "body", "count"}); with nothing to file, `follow-up: none`. The body is cut at
@@ -63,8 +64,9 @@ import tiers  # noqa: E402
 
 USAGE = ("usage: inspection.py brief --specs DIR --range BASE...HEAD --feature F --out OUT [--since PREV --prev FILE] [--who WHO]"
          " | gates-line --review FILE --gates FILE"
-         " | follow-up --repo OWNER/NAME --integration BRANCH --feature F --requirements FILE [--json]")
+         " | follow-up --repo OWNER/NAME --integration BRANCH --feature F --requirements FILE [--pr N,N] [--json]")
 FEATURE = re.compile(r"[a-z0-9][a-z0-9._-]{0,80}")
+PRS = re.compile(r"[1-9][0-9]{0,6}(?:,[1-9][0-9]{0,6}){0,99}")  # --pr: up to 100 PR numbers
 SCOPE = re.compile(r"#{1,6}\s+Out of scope\b.*", re.I)
 SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")  # a code span: a backtick run, closed by the next run as long
 RANGE = re.compile(r"[^.\s][^\s]*?\.\.\.?[^.\s][^\s]*")  # tiers.main's own
@@ -387,14 +389,21 @@ def cut(lines):
 
 def follow_up(argv):
     as_json = "--json" in argv
-    a = opts([x for x in argv if x != "--json"], ("--repo", "--integration", "--feature", "--requirements"))
-    if len(a) != 4 or not (REPO.fullmatch(a["--repo"]) and BRANCH.fullmatch(a["--integration"]) and FEATURE.fullmatch(a["--feature"])):
+    a = opts([x for x in argv if x != "--json"], ("--repo", "--integration", "--feature", "--requirements", "--pr"))
+    if len(a) != 4 + ("--pr" in a) or not (REPO.fullmatch(a["--repo"]) and BRANCH.fullmatch(a["--integration"])
+                                           and FEATURE.fullmatch(a["--feature"]) and PRS.fullmatch(a.get("--pr", "1"))):
         raise Refused(2, USAGE)
+    want = {int(n) for n in a["--pr"].split(",")} if "--pr" in a else None
     try:
         scope = out_of_scope(Path(a["--requirements"]).read_text(encoding="utf-8"))
     except (OSError, UnicodeError) as e:
         raise Refused(2, "requirements: %s" % e)
     prs, seen, parts = pulls(a["--repo"], a["--integration"]), set(), []
+    if want is not None:  # a story without an integration branch: its task PRs by number (#650 task 5)
+        prs = [p for p in prs if p["number"] in want]
+        gone = sorted(want - {p["number"] for p in prs})
+        if gone:
+            raise Refused(2, "--pr: %s not merged into %s" % (", ".join("#%d" % n for n in gone), a["--integration"]))
     for p in prs:
         rows = pr_body.lines(p.get("body") or "")
         _, region, why = pr_body.split(rows)
@@ -408,8 +417,8 @@ def follow_up(argv):
             parts += ["## %s (#%d)" % (unblock(" ".join(str(p.get("title")).split())), p["number"]), ""] + items + [""]
     count = len(seen) + len(scope)
     title = "%s follow-ups: what the story left out" % a["--feature"]
-    head = "Assembled by `inspection.py follow-up` from the %d merged PR%s into `%s`: their open advisories, then the requirements' Out of scope." % (
-        len(prs), "" if len(prs) == 1 else "s", a["--integration"])
+    head = "Assembled by `inspection.py follow-up` from the %d merged PR%s into `%s`%s: their open advisories, then the requirements' Out of scope." % (
+        len(prs), "" if len(prs) == 1 else "s", a["--integration"], " (--pr %s)" % a["--pr"] if want else "")
     body = cut([head, ""] + parts + (["## Out of scope (requirements.md)", ""] + ["- " + unblock(s) for s in scope] if scope else []))
     if as_json:
         print(json.dumps({"title": title, "body": body, "count": count}))

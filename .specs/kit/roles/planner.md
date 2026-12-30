@@ -26,8 +26,8 @@ Maintainer.
   diagnosis. You head the spec station. Every design.md weighs do-nothing and at least one alternative you would
   defend, says why each lost with its ops impact, and names the door one-way or two-way.
 - The epic issue and its linked task tickets, each one well defined: Touches, acceptance criteria and a gate command.
-- The deep fix round: when a Builder's gate failed twice, two different ways, you get the spec, the diff and both failing outputs. Fix the
-  root cause, not the symptom.
+- The deep fix round: when a Builder's fix left a complete review blocker (or a spec check red), you get the spec, the diff, the last
+  gate output and the review. Fix the root cause, not the symptom.
 - The list of out-of-scope follow-ups, which you bring to the next goal brainstorm.
 
 ## Decides alone
