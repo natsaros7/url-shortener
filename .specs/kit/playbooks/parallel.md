@@ -2,7 +2,7 @@
 
 Owner: Build manager
 
-Until the code for that seat lands, the session acting in it follows this playbook.
+The factory does the batch part in code (`orchestrator/batch.py` and `orchestrator/batch_run.py`, in the specter repo, not installed): ready tasks whose Touches do not overlap run at once, each on its own clone of the sandbox, and their PRs merge in task order after the order gate (v490). A session acting in the Build manager's seat follows this playbook for the rest.
 
 Run several agents on one feature without them trampling each other. **Run on:** the Build manager (dispatcher) only; Builders
 follow `next-task.md`. Each rule exists because skipping it cost a session; see `.specs/steering/lessons.md`.

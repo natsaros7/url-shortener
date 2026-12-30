@@ -194,7 +194,7 @@ def registry(specs):
                 break
             head = None
             continue
-        cells = [c.strip().replace("`", "") for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        cells = [c.replace("`", "") for c in gates.split_row(line)]
         if head is None:
             head = [c.lower() for c in cells]
             if "repo" in head and "spec path" in head:
@@ -422,7 +422,7 @@ def decision_rows(lines):
         if not line.lstrip().startswith("|"):
             head = None
             continue
-        c = [x.strip() for x in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        c = gates.split_row(line)
         if head is None:
             head = [x.lower() for x in c]
         elif "where it lands" in head and DREF.fullmatch(c[0]):
@@ -613,7 +613,7 @@ def drift_rows(specs, max_age):
             if not line.lstrip().startswith("|"):
                 cols = None
                 continue
-            cells = [c.strip() for c in line.strip().strip("|").replace("\\|", "\x00").split("|")]
+            cells = gates.split_row(line)
             lower = [c.lower() for c in cells]
             if cols is None:
                 cols = {name: i for i, name in enumerate(lower)} if "drift" in lower else False
@@ -627,7 +627,7 @@ def drift_rows(specs, max_age):
             except ValueError:
                 logged = None
             sev = cell("sev")
-            rows.append({"file": str(md.relative_to(specs)), "id": cells[0], "sev": sev, "text": cell("drift").replace("\x00", "|"),
+            rows.append({"file": str(md.relative_to(specs)), "id": cells[0], "sev": sev, "text": cell("drift"),
                          "logged": str(logged) if logged else None,
                          "age_days": (today - logged).days if logged else None, "resolved": "RESOLVED" in line})
     return rows

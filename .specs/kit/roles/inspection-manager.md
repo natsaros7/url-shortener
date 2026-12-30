@@ -1,9 +1,8 @@
 # Role: Inspection manager
 
-Seat today: in code and in the tool. `inspection.py` picks each review's depth from the risk label, writes its brief, scopes a
-re-review to the fix, fills the gates line and assembles the story's one follow-up issue, which a specter-run files at story close.
-A specter-run also calls this seat on a halt routed to it (v180), as before. Elsewhere, the session acting in it follows this card
-and logs every step-in.
+Seat today: `inspection.py` makes the outputs under Inputs and outputs, all but the calls on disputes. A specter-run files the
+story's follow-up issue at story close and calls this seat on a halt routed to it. Elsewhere, the session acting in it follows
+this card and logs every step-in.
 
 ## Purpose
 

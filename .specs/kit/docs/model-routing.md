@@ -10,7 +10,7 @@ pass or fail everywhere else. This works with any vendor: map the tiers to whate
 | **script** | Gates: build, tests, lint, `spec_lint.py`, `spec_sync_check.py`, CI | (no model) | (no model) |
 | **light** | Building one well-defined task (Touches, criteria, gate command), extraction, formatting, drafts | `claude-haiku-5-5` | Small/fast model |
 | **standard** | Inspecting a task PR, fixes with a known cause, docs, retro analysis | `claude-sonnet-5-5` | Mid-tier model |
-| **deep** | Planner, managers, Board; specs, architecture, setup, diagnosis, the trust layer, the fix round after two red gates | `claude-opus-5-5`, high effort | Frontier model, high effort |
+| **deep** | Planner, managers, Board; specs, architecture, setup, diagnosis, the trust layer, the fix round for review blockers a retry left | `claude-opus-5-5`, high effort | Frontier model, high effort |
 
 ## Which step runs where
 
@@ -26,10 +26,10 @@ pass or fail everywhere else. This works with any vendor: map the tiers to whate
 
 1. Default to the tier in the table.
 2. Every light or standard-tier task ends with its gate. On failure, retry **once** at the same tier with the **full** error output.
-3. A task that fails its gate twice gets the deep fix round, with the spec, the diff and both error outputs (specter-run skips
-   it when the second failure repeats the first, and the Build manager gets the task at once). A failed deep round goes to the Build
-   manager with both outputs, never to "the human"; it decides or convenes the Board ([the ladder](../roles/README.md)). No third round
-   (two fix rounds per task, [review-loop.md](review-loop.md) step 4). That seat answers only in a platform run in the container runtime; elsewhere the halt waits at the Build manager's rung for a person.
+3. A task that fails its gate twice goes to the Build manager with both error outputs. Complete review blockers the retry left
+   get the deep fix round, with the spec, the diff and the review. A failed deep round goes to its manager
+   with both outputs, never to "the human"; it decides or convenes the Board ([the ladder](../roles/README.md)). No third round
+   (at most two fix rounds per task, [review-loop.md](review-loop.md) step 4). That seat answers only in a platform run in the container runtime; elsewhere the halt waits at the Build manager's rung for a person.
 4. Never escalate without a failed gate. Never skip the gate.
 5. **Pin full model IDs, not aliases.** Vendors and org admins remap aliases (`opus`, `sonnet`, `latest`), and an
    unavailable ID can silently fall back to another model. When you change a pin, check what a fresh session actually serves.

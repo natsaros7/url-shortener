@@ -12,7 +12,8 @@ the kit's auto-merge job never runs for a head ending in `/integration`.
    origin/<default>`. The story has one follow-up issue: a specter-run files it at close and names it in section 6; by
    hand, `python3 .specs/kit/scripts/inspection.py follow-up --repo <owner/name> --integration <branch> --feature <feature>
    --requirements .specs/features/<feature>/requirements.md` prints it (the merged task PRs' advisories and the Out of
-   scope) and `track.py file` files it.
+   scope; with no integration branch, `--integration <default> --pr <n>,<n>` names the task PRs) and `track.py file`
+   files it.
 2. **Start from the draft** of section 1 that [`goal.md`](goal.md) wrote first (or from `pr_body.py skeleton`), and
    update it to what was built. Section 1
    holds the five parts the merge bar's check reads: "In one line", "For you", a before and after table, "See it in
@@ -93,5 +94,5 @@ VERDICT: CLEAN
 
 `orchestrator/organize.py` (in the specter repo, not installed) opens the story PR as a draft and fills sections 3 and 4 from the tracker, 6 from the diff and the story's follow-up issue, and 8 from the local journals once every task but the
 story-PR task is merged. The session acting in the Organizer seat writes the rest by hand (section 2, section 5 "Where to look", section 7 with its `### Gates` and
-`### Review` blocks, and section 1 when the spec PR gave none), marks the PR ready and runs steps 5 and 6. Code never marks it ready, merges it or pushes to the
-default branch.
+`### Review` blocks, and section 1 when the spec PR gave none), marks the PR ready and runs steps 5 and 6. With `organize.final` in the factory's config, code does that too: it proves the story on the running app, reviews it whole, writes those
+sections, marks the PR ready and tells the maintainer on the card. Code never merges it or pushes to the default branch.

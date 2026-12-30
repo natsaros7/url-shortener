@@ -252,7 +252,12 @@ def check(root, picked, cmds, n=1):
         with ThreadPoolExecutor(n) as pool:
             for sid in red:
                 pool.submit(baseline, sid)
-            return [f.result() for f in [pool.submit(guard, *w) for w in work]]
+            futures = [pool.submit(guard, *w) for w in work]
+            # Short sleeps, not an untimed wait: Python runs stop() in this thread only, so a TERM the kernel hands a worker
+            # thread is seen when this one wakes (#907)
+            while not all(f.done() for f in futures):
+                time.sleep(0.1)
+            return [f.result() for f in futures]
     finally:
         shutil.rmtree(str(tmp), ignore_errors=True)
 

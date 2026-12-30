@@ -121,7 +121,8 @@ def evidence(pr, files, remote, full):
             break
         if attempt:
             raise Stop(2, "the evidence push was rejected twice; fetch %s evidence and rerun" % remote)
-    return ["![%s](https://raw.githubusercontent.com/%s/evidence/%d/%s)" % (p.name, full, pr, p.name) for p in files]
+    # github.com, not raw.githubusercontent.com: only github.com gets the reader's login, which a private repo's image needs
+    return ["![%s](https://github.com/%s/blob/evidence/%d/%s?raw=true)" % (p.name, full, pr, p.name) for p in files]
 
 
 def add_links(body, links):

@@ -16,7 +16,7 @@ import spec_lint  # noqa: E402
 
 NW, NH, GX, GY, PAD = 170, 48, 48, 24, 8
 NUM = re.compile(r"\s*- \[([ xX])\] (\d+)\s")
-AFTER = re.compile(r"after:\s*(\d+(?:\s*,\s*\d+)*)\s*(?:—|$)")  # the ready rule's pattern, read by orchestrator/core.py after()
+AFTER = re.compile(r"after:\s*(none|\d+(?:\s*,\s*\d+)*)\s*(?:—|$)")  # the ready rule's pattern, read by orchestrator/core.py after(); `none`: no prerequisite
 
 
 def parse(text, req_pattern, notes):

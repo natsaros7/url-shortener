@@ -2,7 +2,8 @@
 
 Owner: Build manager
 
-Until the code for that seat lands, the session acting in it follows this playbook.
+A specter-run does this loop in code (`orchestrator/task.py` and `orchestrator/task_loop.py`, in the specter repo, not installed):
+one task, its gates and up to two fix rounds (the second for review blockers only), then the bar, or a halt routed to the Build manager's seat. A session acting in that seat follows this playbook.
 
 Execute a feature one task at a time. **Run on:** the light tier (a small model is enough when the task is well defined).
 A planned trust-layer task is built by hand on deep, never by the factory, inspected deep and adversarially, recorded by the
@@ -22,8 +23,8 @@ Board, and named first under the final PR's "Where to look". An unplanned one is
    `python3 kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base>`).
    In a factory run the orchestrator runs the gates and the publish itself, not `handover.py`; this step and step 8 are for a session.
    - On failure, fix it and run once more with the full error output in front of you.
-   - A second failure goes to the deep fix round (planner-fix) with the spec, the diff and both error outputs (see
-     `.specs/kit/docs/review-loop.md`). If that fails too, the task goes to the Build manager, who decides or convenes the Board.
+   - A second failure goes to the Build manager with both error outputs, who decides or convenes the Board (see
+     `.specs/kit/docs/review-loop.md`; the deep fix round is for review blockers a retry left).
 5. Review the diff yourself: does it do only what the task says, and does every changed behaviour trace to a REQ?
 6. Tick `- [x]` only when code and tests are in and the gate is green. Update `▶ Resume here`.
 7. If the task changed an interface, config, schema or dependency, do the matching part of `sync.md` now, in the
