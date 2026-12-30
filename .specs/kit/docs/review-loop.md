@@ -7,15 +7,15 @@ review independent and makes the feedback reach the implementer. Roles and decis
 flowchart LR
   W[Builder<br/>light tier] --> G{Gate<br/>script}
   G -- "red: round 1" --> W
-  G -- "red again: round 2" --> P[Deep fix round]
+  G -- "red again" --> H[Build manager, with both outputs]
   P --> G
   G -- green --> R[Inspector<br/>fresh context]
   R -- "complete blockers: round 1" --> W
   R -- "complete blockers: round 2" --> P
   R -- "clean, at the bar" --> C[Script merges into<br/>the integration branch]
   R -- "clean, none" --> A[ready.py --auto-merge job approves:<br/>platform auto-merge]
-  G -- "red after round 2" --> H[Build manager, with both outputs]
-  R -- "blockers after round 2" --> H
+  G -- "red after round 2" --> H
+  R -- "blockers after round 2" --> I[Inspection manager, with both outputs]
 ```
 
 ## Steps
@@ -38,11 +38,19 @@ flowchart LR
    ```
 
    Its `reviewer:` is the Inspector's tier. No profile: security-sensitive paths (auth, crypto, input validation,
-   permissions) get the deep tier.
-4. **Only complete blockers go back to the Builder.** The lead files each advisory as a follow-up (a task in the
-   feature's `tasks.md`, or an issue); advisories never block. **A task gets at most 2 fix rounds.** A round is one
+   permissions) get the deep tier. `inspection.py` does the label and the brief in one command from the same copy:
+   `python3 /tmp/specter-base/.specs/kit/scripts/inspection.py brief --specs .specs --range <base>...<head> --feature
+   <feature> --out <dir>` prints the depth (`deep, adversarial` or `standard`) and writes `review.patch` and `brief.md`,
+   the prompt below filled and ending in the Review block to write: give the Inspector `brief.md` as its whole prompt.
+   A re-review after a fix round adds `--since <the reviewed sha> --prev <that review's file>`: it reads `fix.patch` and
+   the open blockers to close. `inspection.py gates-line --review <file> --gates <gate output>` then fills the gates line.
+4. **Only complete blockers go back to the Builder.** Advisories never block: they stay in the PR's `### Review` block
+   (advisory rows or `### Advisories`), and at story end `inspection.py follow-up` gathers every merged task PR's
+   advisories and the requirements' Out of scope into the story's one follow-up issue (a specter-run files it at story
+   close; by hand, file its output with `track.py file`). **A task gets at most 2 fix rounds.** A round is one
    attempt to fix a red gate or the complete blockers of a review: round 1 is the Builder's retry, round 2 the
-   deep fix round with the spec, the diff and both outputs. A disputed finding goes to the Inspection manager. When
+   deep fix round with the spec, the diff and the review, for blockers the retry left. A gate still red after the
+   retry skips it: the task goes to the Build manager. A disputed finding goes to the Inspection manager. When
    round 2 ends with a red gate, the task goes to the Build manager; with a complete blocker, to the Inspection
    manager. Each gets both rounds' outputs (the gate output or the verdict table), never "the human", and no agent
    retries it until the manager acts. In a platform run in the container runtime, the seat of that manager answers it
@@ -168,10 +176,10 @@ Who does each stage and what it hands on. Who decides what: [`../roles/README.md
 
 | Stage | Done by | Hands on |
 |---|---|---|
-| Triage | Planner, [`new-feature.md`](../playbooks/new-feature.md) (a small change skips it) | approved spec and tasks, or "small change" |
-| Implement | Builder (light), [`next-task.md`](../playbooks/next-task.md) | the frozen patch and the `### Gates` block (`gates.py`) |
+| Spec and plan | Planner, [`new-feature.md`](../playbooks/new-feature.md) (a small change skips it) | approved spec and tasks, or "small change" |
+| Build and gates | Builder (light), [`next-task.md`](../playbooks/next-task.md) | the frozen patch and the `### Gates` block (`gates.py`) |
 | Review | Inspector at the label's tier, [`review-loop.md`](review-loop.md) | the verdict table and the `### Review` block with `reviewed at: <sha>` and `rounds: <n>`; the `### Risk tier` block (`tiers.py`) and the `### Readiness` block (`ready.py`) |
-| Merge | `provenance.py <PR>` first (the head is the reviewed and gated one; merge with `gh pr merge --match-head-commit <the sha it prints>`). A task PR into the story's integration branch merges at the bar, by a script, never an agent. The final story PR into the default branch gets a human approval, or for Human `none` only the approval of a non-required job that runs `ready.py --range <base sha>...<head sha> … --auto-merge` and approves with a non-agent identity; the merge queue re-runs the Gates ([review-loop.md](review-loop.md) step 5) | the merge commit, with `Human-Findings: <n>` when a human checked |
+| PR and merge | `provenance.py <PR>` first (the head is the reviewed and gated one; merge with `gh pr merge --match-head-commit <the sha it prints>`). A task PR into the story's integration branch merges at the bar, by a script, never an agent. The final story PR into the default branch gets a human approval, or for Human `none` only the approval of a non-required job that runs `ready.py --range <base sha>...<head sha> … --auto-merge` and approves with a non-agent identity; the merge queue re-runs the Gates ([review-loop.md](review-loop.md) step 5) | the merge commit, with `Human-Findings: <n>` when a human checked |
 | Evidence (after merge) | `tiers.py --evidence` over the trailers `Human-Findings:` and `Fixes:` ([sync.md](../playbooks/sync.md) § Trailers) | per tier: eligible, hold or breach; on breach, a `demote:` line |
 
 ## The queue is the host's
@@ -192,11 +200,18 @@ whether it shows that REQ's acceptance; one that does not is a blocker with the 
 Output the Review block below: one VERDICT line (CLEAN or BLOCKED), the gates line for the gate run your verdict
 relies on and who ran it, and the table. A blocker needs all four of Location (`path:line`), Evidence (a quote from that line),
 Trigger (the input or state that fails) and Consequence (what goes wrong). A blocker missing any of them is advisory.
-No style nits the linter already covers. Do not edit files.
+Sort the findings in three parts: blockers, advisories (open items worth filing) and `### Notes` (what you checked,
+never filed). No style nits the linter already covers. Do not edit files.
 ```
 
 The reviewer cites the gates line of whoever ran `gates.py` (`run by specter-run` in a factory run) and never re-runs G3 or G6; the head was gated with
-`python3 .specs/kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base>`. A reviewer may run one named test
+`python3 .specs/kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base>`. In a project whose `spec-kit.json`
+sets `gates_docs_rows`, a PR into the default branch adds `--scope origin/<base>`: a docs-only head runs only those rows,
+any other head every row, and `provenance.py` takes the docs-only block. For a PR into the default branch,
+`python3 .specs/kit/scripts/main_bar.py <pr> --repo <owner/name> --review <file>` does the whole bar in one command, from a
+clone of the base: it merges the base into the PR when the base has moved (never a rebase, so the review carries over),
+gates that merge, fills and checks the body, runs provenance, and prints the merge line while the base tip is still in
+the gated head (merge right away: the line pins the head, not the base). A reviewer may run one named test
 to check a claim. Probe inputs that name blockers go inside a code fence: a list item that names a blocker counts as an
 open blocker at the bar.
 

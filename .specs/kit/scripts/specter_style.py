@@ -40,6 +40,37 @@ def css():
             f':root[data-theme="light"]{{{_vars("light")}}}\n:root[data-theme="dark"]{{{_vars("dark")}}}')
 
 
+# The theme picker (#829), one script for every page: it applies a saved choice before the first paint, gives every
+# `.specter-theme` button the theme a click switches to as its label, and when the page has none adds a small button in
+# a row of its own at the top of the page (#834: a fixed one covered headings, links and text on a phone). Clicks are
+# delegated and a MutationObserver relabels a button swapped in later (the control room swaps .wrap every 2 s). The
+# gallery's key, so a choice carries across pages; no choice follows prefers-color-scheme. A page with a CSP hashes this
+# exact text.
+THEME_JS = (
+    "(function(){var d=document,r=d.documentElement,K='specterTheme',q=matchMedia('(prefers-color-scheme: light)');"
+    "try{var s=localStorage.getItem(K);if(s==='light'||s==='dark')r.setAttribute('data-theme',s)}catch(e){}"
+    "function cur(){return r.getAttribute('data-theme')||(q.matches?'light':'dark')}"
+    "function lab(){var t=(cur()==='dark'?'light':'dark')+' theme';"
+    "[].forEach.call(d.querySelectorAll('.specter-theme'),function(b){if(b.textContent!==t)b.textContent=t})}"
+    "function put(){if(!d.querySelector('.specter-theme')){var w=d.createElement('div'),b=d.createElement('button');"
+    "w.className='specter-theme-bar';w.style.cssText='display:flex;justify-content:flex-end;padding:8px 10px 0';"
+    "b.type='button';b.className='specter-theme';b.style.cssText='padding:5px 11px;"
+    "border-radius:999px;border:1px solid var(--line);background:var(--sky-2);color:var(--muted);cursor:pointer;"
+    "font:12px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace';w.appendChild(b);d.body.insertBefore(w,d.body.firstChild)}"
+    "var st=d.createElement('style');st.textContent='@media print{.specter-theme,.specter-theme-bar{display:none!important}}';"
+    "d.head.appendChild(st);lab();"
+    "if(window.MutationObserver)new MutationObserver(lab).observe(d.body,{childList:true,subtree:true})}"
+    "d.addEventListener('click',function(e){if(!(e.target.closest&&e.target.closest('.specter-theme')))return;"
+    "r.setAttribute('data-theme',cur()==='dark'?'light':'dark');try{localStorage.setItem(K,cur())}catch(e){}lab()});"
+    "if(q.addEventListener)q.addEventListener('change',lab);"
+    "if(d.body)put();else d.addEventListener('DOMContentLoaded',put)})();")
+
+
+def theme_script():
+    """The picker as one <script> element, for a page's <head>."""
+    return f"<script>{THEME_JS}</script>"
+
+
 def font_face():
     """Architects Daughter (OFL 1.1, fonts/OFL.txt) as family "Hand", inline: CSPs and <img> SVGs block font URLs."""
     data = base64.b64encode(FONT.read_bytes()).decode()
@@ -133,8 +164,8 @@ def star(state, x, y, seed=0, css=False):
 
 # --- the one state table: key -> (star state, word, colour token). The seven star states first, then the aliases ---
 STATES = {
-    "done": ("done", "done", "done"), "bad": ("bad", "fell", "bad"), "now": ("now", "now", "now"),
-    "todo": ("todo", "to do", "faint"), "dest": ("dest", "reached its star", "ink"),
+    "done": ("done", "done", "done"), "bad": ("bad", "failed", "bad"), "now": ("now", "now", "now"),
+    "todo": ("todo", "to do", "faint"), "dest": ("dest", "delivered", "ink"),
     "review": ("review", "waiting for a human", "review"), "stopped": ("stopped", "stopped", "faint"),
     # aliases: a word readers already know, on one of the seven marks (design.md "One vocabulary")
     "ready": ("todo", "ready", "ink"), "waiting": ("todo", "waiting", "faint"),
@@ -142,6 +173,7 @@ STATES = {
     "proposed": ("review", "proposed", "review"), "in-progress": ("now", "in progress", "now"),
     "blocked": ("bad", "blocked", "bad"), "dropped": ("stopped", "dropped", "faint"),
     "live": ("done", "live", "done"), "built": ("todo", "built", "ink"), "paper": ("todo", "paper", "faint"),
+    "held": ("bad", "held", "bad"), "queued": ("todo", "queued", "faint"), "guarded": ("review", "guarded", "review"),
 }
 
 
@@ -259,11 +291,11 @@ def _legend():
     t, x = TOKENS["dark"], 40
     out = [f'<path d="M24,384 H936" stroke="{t["line"]}" stroke-width="1"/>']
     marks = {"done": lambda x: f'<circle cx="{x}" cy="408" r="5" fill="{t["done"]}"/>',
-             "fell": lambda x: star("bad", x, 408),
+             "failed": lambda x: star("bad", x, 408),
              "now": lambda x: f'<circle cx="{x}" cy="408" r="6" fill="{t["now"]}"/>',
              "to do": lambda x: star("todo", x, 408),
-             "reached its star": lambda x: f'<path d="{ink_sparkle(x, 408, 10, 5)}" fill="none" stroke="{t["ink"]}" '
-                                           f'stroke-width="1.4"/>'}
+             "delivered": lambda x: f'<path d="{ink_sparkle(x, 408, 10, 5)}" fill="none" stroke="{t["ink"]}" '
+                                    f'stroke-width="1.4"/>'}
     for label, mark in marks.items():
         out.append(mark(x) + f'<text x="{x + 18}" y="413" class="sans muted" font-size="13">{label}</text>')
         x += 18 + 8 * len(label) + 44
@@ -276,7 +308,7 @@ def template():
             f'aria-labelledby="specter-diagram-title specter-diagram-desc">\n'
             f"<title id=\"specter-diagram-title\">A task's path to its star (specter diagram template)</title>\n"
             f'<desc id="specter-diagram-desc">Sample run: plan, build and gates in round 0, the gates fell, the fix '
-            f'round passed its gates, review is live, the pull request is the destination, and an architect fix '
+            f'round passed its gates, review is live, the pull request is the destination, and a Planner fix '
             f'waits only if review blocks.</desc>\n'
             f"<!-- generated by kit/scripts/specter_style.py template; edit the generator, not this file -->\n"
             f"<style>\n{_style()}\n</style>\n"

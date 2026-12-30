@@ -145,7 +145,6 @@ each stage is specified and built with [Specter](https://github.com/natsaros7/sp
 - `scripts/load.sh` works on macOS with Colima only.
 - Prometheus data is local to the machine that ran the test.
 - The edge has no metrics exporter, so edge errors show up only in k6.
-- nginx resolves the upstream once at startup.
 - PRs opened by the release-please and train bots show a CI run with 0 jobs until someone approves it. The push CI on `main`
   is the real check.
 - Next: v2, the Redis cache, measured against the v1 numbers above.

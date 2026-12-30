@@ -19,7 +19,8 @@ No one. You are the last rung.
 ## Owns
 
 - The goal and the end state of every story, agreed with the Planner in the goal brainstorm, and the story's budget.
-- The last rung of the ladder: a split Board, a tripwire, a `guarded-task`.
+- The last rung of the ladder: a split Board, a tripwire, a `guarded-task`, and a task PR held for review (`maintainer-review`:
+  the task changed a gate script or toolchain pin it names; read the diff, then merge it or close it).
 - The final merge: one story PR into the default branch, read in the order its "Where to look" gives.
 - The reserved list: releases, tags, settings, the agent instruction files (`AGENTS.md`), and changes to rules and
   gates. The Board may tighten a gate; that too reaches the default branch only in your merge.

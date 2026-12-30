@@ -357,7 +357,7 @@ def end_commit(root, end):
 
 
 def classify(root, rel, rng, specs=None, where=None):
-    """Label the staged change or the range. Returns {base, head, files, tier, reviewer, human, set_by, counts, guardrails, why, note, globs, key}
+    """Label the staged change or the range. Returns {base, head, files, tier, reviewer, human, set_by, counts, guardrails, why, note, globs, key, top}
     (why is None when a profile was read; guardrails is then {rows, undeclared, downgraded} (else None) and human is
     `spot` when the tier's Human is `none` and the Guardrails section is absent, empty or has an undeclared row; note names the base and how it was found) or raises ValueError(message).
     ready.py reuses it. The diff takes SUBS: no submodule ignore setting hides a gitlink. Files and Tiers globs are repo-root-relative, whatever folder .specs/ sits in; specs (default
@@ -398,12 +398,12 @@ def classify(root, rel, rng, specs=None, where=None):
     guarded = guarded_globs(text, rel)
     keys = row_keys(rows, guarded)
     guarded += [prefix + g for g in guarded] if prefix else []
-    last, counts, top = len(rows) - 1, {}, (-1, None, None)
+    last, top, at = len(rows) - 1, (-1, None, None), []  # at: (row, file) per file; top: the files at the label's row (inspection.py)
     for f in files:
         g0 = hit(f, guarded)
         idx, glob = (last, g0) if g0 or closed else next(
             ((k, g) for k, r in reversed(list(enumerate(rows))) for g in [hit(f, r[1])] if g), (last, None))
-        counts[rows[idx][0]] = counts.get(rows[idx][0], 0) + 1
+        at.append((idx, f))
         top = max(top, (idx, f, glob), key=lambda t: t[0])
     idx = top[0] if files else last
     tier, _, reviewer, human, _ = rows[idx]
@@ -419,7 +419,7 @@ def classify(root, rel, rng, specs=None, where=None):
     return {"base": base, "head": head, "files": files, "tier": tier, "reviewer": reviewer, "human": human, "why": why, "note": note, "guardrails": guard,
             "reasons": ["not the lowest tier"] if why is None and no_low else [],
             "globs": rows[idx][1], "key": keys[idx], "set_by": {"file": top[1], "glob": top[2]} if files else None,
-            "counts": {r[0]: counts[r[0]] for r in rows if r[0] in counts}}
+            "counts": {r[0]: n for k, r in enumerate(rows) for n in [sum(i == k for i, _ in at)] if n}, "top": [f for i, f in at if i == idx]}
 
 
 def earned(root, rel, specs, profile, tier, base, head, staged=False):

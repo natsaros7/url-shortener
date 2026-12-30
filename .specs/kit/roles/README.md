@@ -15,9 +15,9 @@ not typing**: light builds, standard inspects, deep plans and decides, and scrip
 | Maintainer | [maintainer.md](maintainer.md) | human | - | - | goal, last rung, final merge, reserved list | called for what others settle | filled |
 | Planner | [planner.md](planner.md) | deep | - | Maintainer | goal brainstorm, trade-offs, design, epic | builds what it designed | spec station and fix round in code; brainstorm by hand |
 | Organizer | [organizer.md](organizer.md) | deep | - | Maintainer | picked card to story PR, order, waves, retros, gate inspection, scoreboard | edits code; changes the goal | `organize.py` carries one card to a story PR; the rest by hand |
-| Board | [board.md](board.md) | deep | standard | Maintainer (2) | a trade-off: one call, or 3 options | meets with no written question | retros only |
-| Build manager | [build-manager.md](build-manager.md) | deep | - | Organizer | assigns, unblocks, build decisions | writes code | routed halts only |
-| Inspection manager | [inspection-manager.md](inspection-manager.md) | deep | - | Organizer | review depth, disputed verdicts, the bar | reviews its own station's output | routed halts only |
+| Board | [board.md](board.md) | deep | standard | Maintainer (2) | a trade-off: one call, or 3 options | meets with no written question | a seat's `board` call in a task run; `convene.py` in a session; retros by hand |
+| Build manager | [build-manager.md](build-manager.md) | deep | - | Organizer | assigns, unblocks, build decisions | writes code | batches, the fix-round cap and routed halts in code; its release reaches the rerun; unblocking by hand |
+| Inspection manager | [inspection-manager.md](inspection-manager.md) | deep | - | Organizer | review depth, disputed verdicts, the bar | reviews its own station's output | review depth, scoped re-reviews and the story's follow-up in code and in the tool; routed halts |
 | Operations manager | [operations-manager.md](operations-manager.md) | deep | - | Organizer | boxes, cost caps, tracker, infra | relaxes a gate | story start and story end in code, routed halts as before |
 | Builder | [builder.md](builder.md) | light | deep | Build manager | one task, test first, gate run, Evidence (1) | approves; commits off branch | filled (1) |
 | Inspector | [inspector.md](inspector.md) | standard | deep | Inspection manager | fresh-context review of each task PR; deep on trust | edits code | filled |
@@ -27,15 +27,16 @@ not typing**: light builds, standard inspects, deep plans and decides, and scrip
    present. A planned trust-layer task is built by hand on deep instead (decision-rights note 3 below); in a factory
    run it halts as `guarded-task`.
 2. Any manager or the Organizer convenes the Board with a written question; a split goes to the Maintainer. A decision
-   meeting runs on deep; retro analysis runs on standard, and the Organizer synthesises it.
+   meeting runs on deep, one fresh agent per lens, and `convene.py` counts the votes; retro analysis runs on standard,
+   and the Organizer synthesises it.
 
 Managers are deep but are called only at a decision point, never on every step. A feature team is at most 3 builders
-and 1 inspector under the station managers. "Seat today: empty" means the code for that seat has not landed. The three station managers have code for routed halts: in a
+and 1 inspector under the station managers. The three station managers have code for routed halts: in a
 specter-run with the platform on and the container runtime, their seat answers one manager-rung halt (see the escalate playbook). The
 Operations manager also runs in `organize.py` at story start (the floor preflight, the card and spec guards) and story end (cleanup
-and the digest). Everywhere
-else, and in every empty seat, the session acting in that seat follows its card and logs every step-in. The full Owns and Never of each role
-are in its card.
+and the digest). The Inspection manager runs in `inspection.py` (its card's outputs) and in `organize.py`, which files the
+story's follow-up issue at story close. Everywhere else, and in every empty seat, the session acting in that seat follows its
+card and logs every step-in. The full Owns and Never of each role are in its card.
 
 ## Aliases
 

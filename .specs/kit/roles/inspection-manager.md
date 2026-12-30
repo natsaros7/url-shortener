@@ -1,6 +1,8 @@
 # Role: Inspection manager
 
-Seat today: a specter-run calls this seat on a halt routed to it (v180). Elsewhere, the session acting in it follows this card and logs every step-in.
+Seat today: `inspection.py` makes the outputs under Inputs and outputs, all but the calls on disputes. A specter-run files the
+story's follow-up issue at story close and calls this seat on a halt routed to it. Elsewhere, the session acting in it follows
+this card and logs every step-in.
 
 ## Purpose
 
@@ -44,8 +46,12 @@ Review depth within the tier rules, and a disputed verdict inside the approved d
 ## Inputs and outputs
 
 - In: the risk label from `tiers.py` (run from a trusted copy of the kit at the base); inspector verdict tables;
-  disputes with their evidence; the PR's `### Gates`, `### Review` and Evidence blocks.
-- Out: the review depth for each task; a written call on each dispute (who, the question, the options, the call, why).
+  disputes with their evidence; the PR's `### Gates`, `### Review` and Evidence blocks; at story end, the merged task
+  PRs' advisories and the requirements' Out of scope.
+- Out: the review depth and brief for each task (`inspection.py brief`, from the trusted copy); a re-review scoped to
+  the fix and the open blockers (`brief --since`); the review's gates line (`inspection.py gates-line`); the story's
+  one follow-up issue (`inspection.py follow-up`, filed at story close); a written call on each dispute (who, the
+  question, the options, the call, why).
 
 ## Rules that bind
 

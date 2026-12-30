@@ -143,6 +143,12 @@ def visible(text):
     return "\n".join(line for _, line in rows if line != AMBIGUOUS).translate(BREAKS)
 
 
+def verdictish(line):
+    """True for a line with a pipe and a severity word; a code span quoting a pattern, `foo|bar`, holds no pipe that counts (#931)."""
+    bare = re.sub(r"`[^`]*`", lambda m: m[0] if re.search("blocker|advisory", m[0], re.I) else "", line)
+    return "|" in bare and bool(re.search("blocker|advisory", line, re.I))
+
+
 def block(text, heading):
     """The lines of every `### heading` block (up to the first line that is not a `- ` item or blank), as a list."""
     out, cur = [], None
@@ -288,8 +294,7 @@ def check_review(text, base, want="standard"):
                     r["warnings"].append("blocker at '" + c[1] + "' is advisory (no " + ", no ".join(empty) + ")")
     # any pipe line naming a severity (no \b: `_advisory_` has none) is a verdict row; one outside the table fails closed
     # shortcut: a second row reader beside task.parse_review (#212); v110 task 16 (#184) makes it one kit helper
-    every = sum(1 for l in lines if "|" in l and re.search(r"blocker|advisory", l, re.I))
-    cols = ["severity", "location", "evidence", "trigger", "consequence", "fix"]  # REQ-V060-13: exactly these six
+    every, cols = sum(map(verdictish, lines)), ["severity", "location", "evidence", "trigger", "consequence", "fix"]  # REQ-V060-13: these six
     if not any(l.startswith("|") and [c.lower() for c in gates.split_row(l)] == cols for l in lines):
         r["problems"].append("review has no verdict table")
     if every != rows:

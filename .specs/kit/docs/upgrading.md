@@ -21,6 +21,82 @@ Three line forms are machine-read; everything else is prose:
 - stub: docs/pipeline.md -> docs/review-loop.md#The stages of a change
 - stub: scripts/org_check.py -> docs/upgrading.md#0.15.0
 
+## 0.18.0
+
+No action and no stub. No `spec-kit.json` key is new.
+
+New in the kit: `convene.py`, the Board's tool. `convene.py brief` writes one brief per lens from a question file with
+2 or 3 options, and `convene.py call` counts the five answers: 4 of 5 for one option is the call. The Board card has the
+Lenses table it reads, and the escalate playbook's step 4 runs it.
+
+A task line in `tasks.md` may say `· after: none` before its ` — [REQ-…]` tail: it builds on no earlier task, so it is
+ready at once. A line with no `after:` still waits for every lower-numbered open task, as before.
+
+Fixed in the kit scripts: `guards.py` no longer hangs on a stop with `GUARDS_JOBS` above 1; `ready.py` no longer reads a
+review note that quotes a pattern such as `foo|bar` as a verdict row; `spec_lint.py` reads an escaped pipe in a table
+row the same way in every cell; `handover.py --shots` links evidence images through github.com, so they also show in a
+private repository's PR. `inspection.py follow-up --pr N,N` reads only the named PRs, for a story with no integration
+branch.
+
+The role cards and playbooks follow the factory: a red gate gets the Builder's one fix round, and the Planner's deep
+round is for review blockers; the Build manager's and the Board's cards say what runs in code.
+
+If the factory runs on your project (the orchestrator is not installed into projects, so this is on the factory's
+host): a config written for 0.17.0 loads as it is, and no run-config key was removed. Two keys it may already hold act
+differently. `max_agents` (before, only `plan` read it): above 1 the organizer now builds a story's ready tasks at once,
+and a task PR carries no tick; leave it at 1, the default, to keep one task at a time. `organize.story_usd`: it is
+checked before every agent run, and at the limit the story waits (exit 3, one comment) and goes on by itself when there
+is budget, where before it was held at the Board. Optional new keys are in `docs/factory-config.md`: `organize.final`,
+`organize.day_usd` and `organize.month_usd`, `organize.more_usd`, `organize.pick_label`, `organize.control_issue`,
+`box_refuses`. `onboard.py` now
+checks a repository's Actions settings; a repository onboarded before is not checked until `onboard.py` runs on it again.
+
+## 0.17.0
+
+No action and no stub. A copy of `specter-auto-merge.yml` made before keeps
+working on a `main` repository. The template now runs for a PR into the default branch whatever its name, so a project
+on another default branch copies it again. Until then auto-merge never runs, and nothing else changes. `guards.py`
+without `--base` diffs against `origin/HEAD` when that ref resolves.
+
+The gates of record get faster. `gates_docs_rows` (default: none, which keeps the per-row scope) names gate ids such as
+`["G1", "G4"]`. A change whose paths need no other row then runs only those rows under `gates.py --scope REF`, and
+`provenance.py` takes that block into the default branch only when the base lists the rows. `gates.py` starts the
+`gates_parallel` lanes first and runs the other rows beside them, so a lane may share no writable path with any row.
+A red row outside the lanes stops them. `guards.py` runs up to `GUARDS_JOBS` guards at once (default 1, the old
+behaviour). A `--head --base B --scope B` run now writes the green marker when it ran every row or the docs rows.
+
+`main_bar.py` runs the bar for a PR into the default branch in one command. It merges the base into the PR when the base
+has moved (never a rebase, so the review carries over), then gates the result, fills and checks the body, runs
+provenance, and prints the merge line. `spec_lint.py` refuses a `cite_docs` or `cite_ignore_globs` that is not a list (exit 1,
+naming the key). A string there was read a character at a time, so fix it into a list.
+
+New in the kit: `inspection.py` gives a review its depth and brief from the risk label (`brief`, `gates-line`) and
+assembles a story's follow-up issue from its merged PRs (`follow-up`). The Inspector card asks for three parts: blockers,
+advisories and notes.
+
+If the factory runs on your project in the container runtime, its host has three steps before the first run after this
+upgrade (the orchestrator is not installed into projects, so these are on the factory's host, not in your repository):
+
+1. A project whose Gates rows run `mvn`, `mvnw` or `npm`: set `"gate_cache": "specter-<repo>-cache"` in the run config.
+   Without it, and without `gate_docker`, such a run halts `infra` at its start, naming the key. The gate no longer
+   mounts the fixed `specter-acme-m2` volume for a project with a `pom.xml`.
+2. Rebuild the gate image `specter-toolchain:0.2` from specter's `orchestrator/container/gate.Dockerfile` (not installed).
+3. Fill and prove the cache from the default branch: `cd <src> && python3 <specter>/orchestrator/specter_run.py --config
+   <run>/config.json cache`. Run it again when a lock file changes; a run journals `dep_cache` with `stale` until then.
+
+A root `.nvmrc` must hold one exact version (`22.22.1` or `v22.22.1`): a range or alias halts every run at its start.
+`mvnw`, `.mvn/` and `.nvmrc` are guarded paths now. In the container runtime a task that names one of them, or a
+script under `scripts/`, is built and its PR waits for your review; a script a Gates row runs stays a hard stop.
+
+## 0.16.0
+
+No new `spec-kit.json` key, no action and no stub. `spec_lint.py` and `spec_view.py` take a feature by its name or by its
+folder's path (`.specs/features/x`). The setup playbook has a section for a repository with no code yet, and GO.md
+suggests `git init` for any folder that is not a git repository. `gates.py --head` moved into `gates_head.py`, which
+`gates.py` loads: the command and its output are unchanged, and a change to either file runs every Gates row. The spec
+page and the org chart carry the theme picker that `specter_style.py` now ships (`theme_script()`). `review-loop.md`
+names a change's stages Spec and plan, Build and gates, Review, PR and merge, Evidence.
+
 ## 0.15.0
 
 `gates.py --scope REF` runs only the Gates rows a change since REF can affect, read from an optional `Runs on` column of
@@ -32,6 +108,11 @@ is specter's own and moved to specter's `tests/org_check.py` (not installed), wh
 what users can use" for that one path. `.specs/.gitignore` gains `__pycache__/`, so a kit script run leaves the tree
 clean. `.specs/kit/CONTRACT` (2) names the surface the factory drives; it runs on contract 1 (0.14.0) and 2, and stops at
 preflight on any other with the command that upgrades the kit.
+
+`track.py --stale DURATION` lists in-progress issues and ready PRs quiet for longer than DURATION, and
+`track.py --status [--since ISO]` prints what merged, what is in flight and what waits on the maintainer; both read the
+tracker and write nothing. The pre-commit hook now passes a checkout without the kit (an older branch, a worktree cut
+before the install). An install from a git checkout writes `<version>+<commit>` to `.specs/kit/VERSION`.
 
 - key: `cite_docs` = `[]`: docs outside `.specs/` (fnmatch globs on root-relative paths) whose citations `spec_lint --cites` checks; a line citation there FAILs.
 

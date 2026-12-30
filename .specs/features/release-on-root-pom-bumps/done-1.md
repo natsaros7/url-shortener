@@ -1,0 +1,17 @@
+# Pass-list: Task 1 — Marker file and its guard test
+
+1. The diff adds `services/link-service/parent-pom.sha256` containing exactly one line of 64 lowercase hex characters (a single trailing newline allowed, no other content). [REQ-RRB-01]
+2. The marker sits under `services/link-service/` and outside `src/main` (nothing is added to `src/main`). [REQ-RRB-01]
+3. The diff adds `services/link-service/src/test/java/org/poc/urlshortener/link/ParentPomMarkerTest.java`, in package `org.poc.urlshortener.link`. Its class name ends in `Test`, so surefire runs it under G1. [REQ-RRB-02]
+4. The test class imports only `java.*`, JUnit 5 and AssertJ. It has no other library, and the diff adds no dependency to any `pom.xml`. [REQ-RRB-02] [REQ-RRB-04]
+5. The class has a package-private static method `Optional<String> mismatch(byte[] pom, String marker)`. It hashes `pom` with `MessageDigest.getInstance("SHA-256")` and lowercase `HexFormat`, and compares the result with the stripped marker. It returns empty on a match and the failure message otherwise. [REQ-RRB-02]
+6. The class has the four test methods `should_pass_when_markerMatchesPom`, `should_fail_when_pomChanged`, `should_fail_when_markerStale` and `should_matchRootPom_when_readingRepoFiles`. The first three call `mismatch` on in-memory input only. [REQ-RRB-02]
+7. `should_pass_when_markerMatchesPom` asserts an empty result when the marker is the hash of the given bytes. [REQ-RRB-02]
+8. `should_fail_when_pomChanged` uses a marker hashed from bytes A and a pom of bytes B. It asserts the result is present and the message contains `sha256sum pom.xml`, `services/link-service/parent-pom.sha256` and `fix(deps)`. [REQ-RRB-02]
+9. `should_fail_when_markerStale` uses pom bytes A and a different valid 64-hex marker. It asserts the result is present and the same three message fragments. [REQ-RRB-02]
+10. The failure message holds the expected and found hashes, the repo-root command `sha256sum pom.xml | cut -d' ' -f1 > services/link-service/parent-pom.sha256` (with the macOS `shasum -a 256` note), and the instruction to commit as `fix(deps): …` or as `chore: …` when no release is needed. [REQ-RRB-02]
+11. `should_matchRootPom_when_readingRepoFiles` reads the real root `pom.xml` and the marker. It resolves them from `user.dir` as `../../pom.xml` (normalized) and `parent-pom.sha256`. It asserts an empty result, with the failure message shown via `.as(...)`. [REQ-RRB-02]
+12. A missing real file fails the test with a message naming the path it looked for. [REQ-RRB-02]
+13. The committed marker value equals the SHA-256 of the root `pom.xml` as it is at the story tip. The real-file test therefore passes under G1, and the diff does not edit the root `pom.xml`. [REQ-RRB-01] [REQ-RRB-02]
+14. The diff for this task touches only the two files on the Touches line. `ArchitectureTest.java`, every `pom.xml`, `release-please-config.json`, `.release-please-manifest.json`, `.github/workflows/` and `.github/dependabot.yml` are unchanged, and no script is added. [REQ-RRB-04]
+15. The Gates table's G1 line for the head sha is `rc 0`, as the orchestrator reports it. [REQ-RRB-01] [REQ-RRB-02]
